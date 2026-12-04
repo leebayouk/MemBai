@@ -10,4 +10,4 @@ MemBai v1.2 (WinForms) — what's new:
 - Auto-clean also runs when free RAM drops below 2 GB.
 - Bug fixes — opening MemBai a second time now brings the window forward instead of doing nothing, the window size is saved correctly when you close from the tray, and small fixes to cleaning and the tray.
 
-Download: one small MemBai.exe (about 55 KB). No installer — it runs on Windows 10 (.NET Framework 4.8 is built in). For the full Super Clean, right-click and choose "Run as administrator".
+Download: one small MemBai.exe (about 100 KB). No installer — it runs on Windows 10 (.NET Framework 4.8 is built in). For the full Super Clean, right-click and choose "Run as administrator".

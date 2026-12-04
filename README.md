@@ -21,7 +21,7 @@ window.
 - **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / Exit.
 - **Automatic updates** — MemBai checks for new versions (once a day at most) and can update itself. After an update it shows a What's New window with what changed.
 - **Dark theme, square design** — the title bar is the same dark colour as the rest of the app.
-- **Tiny and fast** — one small MemBai.exe, about 55 KB. No installer.
+- **Tiny and fast** — one small MemBai.exe, about 100 KB. No installer.
 
 ## How Super Clean works
 
