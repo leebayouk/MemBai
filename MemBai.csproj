@@ -25,4 +25,15 @@
   <!-- NOTE: no explicit <Compile> items — the SDK includes *.cs by
        default, and listing them again fails the build with
        NETSDK1022 (duplicate Compile items). Same for app.manifest. -->
+  <!-- The WinUI v1.0 source is kept in winui-v1.0/ for reference
+       only: the SDK globs **/*.cs recursively, so without these
+       Removes the WinUI files would be compiled into the WinForms
+       app too (duplicate types + missing WinUI references). -->
+  <ItemGroup>
+    <Compile Remove="winui-v1.0\**" />
+    <None Remove="winui-v1.0\**" />
+    <Content Remove="winui-v1.0\**" />
+    <EmbeddedResource Remove="winui-v1.0\**" />
+    <Page Remove="winui-v1.0\**" />
+  </ItemGroup>
 </Project>
