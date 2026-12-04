@@ -1,6 +1,20 @@
-# 🧹 MemBai — Free Your RAM in One Click!
+<div align="center">
 
-**A fast, friendly memory cleaner for Windows.** 👋
+# 🧹 MemBai
+
+**An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
+
+[![Version](https://img.shields.io/badge/version-v1.5.9-22c55e?style=for-the-badge)](../../releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
+[![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
+[![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
+[![Size](https://img.shields.io/badge/Size-%7E130%20KB-10b981?style=for-the-badge)](#-download--install)
+
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v159) • [💚 About MemBai](#about-membai)
+
+</div>
+
+---
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
@@ -211,6 +225,12 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - **v1.2** — Dark title bar, app icon fixed, automatic updates + What's New, top memory hogs, clean history, Super Clean progress, auto-clean on low free RAM, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.1** — Square corners, top cards no longer cut off, graph draws from the first sample, code audit fixes.
 - **v1.0** — First WinForms release. The WinUI 3 v1.0 build is kept for reference in `winui-v1.0/`.
+
+---
+
+## 💚 About MemBai
+
+Open **About MemBai** inside the app — click the green M logo in the top-left corner, or the version number, or "About MemBai" in the tray menu — to see who made MemBai and how it was built, plus a link to this project page. 💚
 
 ---
 
