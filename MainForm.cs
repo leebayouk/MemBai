@@ -147,6 +147,11 @@ namespace MemBai
         private SquarePanel hogsCard;
         private Label lblVer;
         private Label lblOver;
+        // v1.5.1: click-vs-drag state for the About logo (the
+        // header is also the drag area, so a logo press is only
+        // an About click when the mouse did not move).
+        private Point logoDownPos;
+        private bool logoDragging;
         // v1.5.0: the colour themes are gone, so these fields are gone too.
         private LinkLabel lnkWhatsNew;
         private Button btnMin;
@@ -437,6 +442,50 @@ namespace MemBai
             catch { }
         }
 
+        // v1.5.1: click-vs-drag for the green M logo. A plain
+        // click opens About MemBai; a press that moves more than
+        // a few pixels drags the window instead, like the rest
+        // of the header. The logo's own MouseDown starts the
+        // tracking (not Surface_MouseDown, which would start the
+        // OS drag loop and swallow the click).
+        private void Logo_MouseDown(object sender, MouseEventArgs e)
+        {
+            try
+            {
+                if (e.Button != MouseButtons.Left) return;
+                logoDownPos = Cursor.Position;
+                logoDragging = false;
+            }
+            catch { }
+        }
+
+        private void Logo_MouseMove(object sender, MouseEventArgs e)
+        {
+            try
+            {
+                if (e.Button != MouseButtons.Left || logoDragging) return;
+                if (Math.Abs(Cursor.Position.X - logoDownPos.X) > 4 ||
+                    Math.Abs(Cursor.Position.Y - logoDownPos.Y) > 4)
+                {
+                    logoDragging = true;
+                    ReleaseCapture();
+                    SendMessage(Handle, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+                }
+            }
+            catch { }
+        }
+
+        private void Logo_MouseUp(object sender, MouseEventArgs e)
+        {
+            try
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (!logoDragging) ShowAbout();
+                logoDragging = false;
+            }
+            catch { }
+        }
+
         private void RestoreAndDrag()
         {
             try
@@ -527,8 +576,16 @@ namespace MemBai
             logoBox.BackColor = Ui.Accent;
             logoBox.Location = new Point(16, 10);
             logoBox.Size = new Size(36, 36);
+            logoBox.Cursor = Cursors.Hand;
             header.Controls.Add(logoBox);
-            logoBox.MouseDown += Surface_MouseDown;
+            // v1.5.1: the green M logo opens About MemBai. The
+            // header is also the drag area, so the logo tracks the
+            // press: move more than a few pixels and it is a drag
+            // (the window moves); do not move and it is a click.
+            logoBox.MouseDown += Logo_MouseDown;
+            logoBox.MouseMove += Logo_MouseMove;
+            logoBox.MouseUp += Logo_MouseUp;
+            if (tip != null) tip.SetToolTip(logoBox, "About MemBai — click to see who made it");
             var logoLetter = new Label();
             logoLetter.Text = "M";
             logoLetter.Font = new Font("Segoe UI", 18, FontStyle.Bold);
@@ -537,8 +594,12 @@ namespace MemBai
             logoLetter.AutoSize = false;
             logoLetter.TextAlign = ContentAlignment.MiddleCenter;
             logoLetter.Dock = DockStyle.Fill;
+            logoLetter.Cursor = Cursors.Hand;
             logoBox.Controls.Add(logoLetter);
-            logoLetter.MouseDown += Surface_MouseDown;
+            logoLetter.MouseDown += Logo_MouseDown;
+            logoLetter.MouseMove += Logo_MouseMove;
+            logoLetter.MouseUp += Logo_MouseUp;
+            if (tip != null) tip.SetToolTip(logoLetter, "About MemBai — click to see who made it");
 
             var lblTitle = new Label();
             lblTitle.Text = "MemBai";
@@ -575,8 +636,11 @@ namespace MemBai
             lblVer.Font = new Font("Segoe UI", 9);
             lblVer.ForeColor = Ui.Muted;
             lblVer.AutoSize = true;
+            lblVer.Cursor = Cursors.Hand;
             header.Controls.Add(lblVer);
-            lblVer.MouseDown += Surface_MouseDown;
+            // v1.5.1: the version label opens About too.
+            if (tip != null) tip.SetToolTip(lblVer, "About MemBai — click to see who made it");
+            lblVer.Click += (s, e) => { try { ShowAbout(); } catch { } };
 
             // Square title buttons, far right, same dark colour.
             btnMin = MakeTitleButton("—", "Minimise");
@@ -1990,6 +2054,23 @@ namespace MemBai
             try { ShowWhatsNewDialog("What's New in " + Program.AppVersionDisplay, Program.CurrentChangelog, false); } catch { }
         }
 
+        // v1.5.1: About MemBai — opened by clicking the green M
+        // logo, the version label, or "About MemBai" in the tray
+        // menu. Shows who made the app (leebayouk & STVET) and
+        // how it was made. Modal, so it never fights the main
+        // window's timers; closing it returns cleanly.
+        private void ShowAbout()
+        {
+            try
+            {
+                using (AboutForm f = new AboutForm())
+                {
+                    f.ShowDialog(this);
+                }
+            }
+            catch { }
+        }
+
         // Shows What's New once per version: after an update (the
         // old version saved the new release notes first), or on the
         // first start of a version. Remembered in the Registry, so
@@ -2088,6 +2169,10 @@ namespace MemBai
                 var whatsNewItem = new ToolStripMenuItem("What's New");
                 whatsNewItem.Click += (s, e) => { try { ShowFromTray(false); ShowWhatsNewCurrent(); } catch { } };
                 trayMenu.Items.Add(whatsNewItem);
+
+                var aboutItem = new ToolStripMenuItem("About MemBai");
+                aboutItem.Click += (s, e) => { try { ShowFromTray(false); ShowAbout(); } catch { } };
+                trayMenu.Items.Add(aboutItem);
 
                 updateAutoItem = new ToolStripMenuItem("Check for updates automatically");
                 updateAutoItem.CheckOnClick = true;

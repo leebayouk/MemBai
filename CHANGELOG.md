@@ -3,6 +3,11 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.5.1
+
+- 👆 About MemBai is here! Click the green M logo in the top-left corner (or the version number, or "About MemBai" in the tray menu) to open it. It shows who made the app and how it was built — WinForms, .NET Framework 4.8, one small exe — plus a link to the project page. Dragging the header still moves the window: only a real click on the logo opens About.
+- Everything else from v1.5.0 is unchanged: green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.0
 
 - 🎨 Themes removed — MemBai is green only now, simpler and lighter. Theme picker, theme setting and every colour-switching path are gone; old saved theme values from v1.2.1–v1.4.0 are ignored cleanly on upgrade. The gauge ring and tray icon keep their green / orange / red status colours — those warn you about high RAM, they are not themes.

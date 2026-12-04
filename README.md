@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.0:** 🎨 **Themes removed (green only)** and 🔄 **automatic update check fixed** — plus faster, lighter and bug fixes!
+> ✨ **New in v1.5.1:** 👆 **About MemBai is here** — click the green M logo to meet the makers!
 
 ---
 
@@ -32,7 +32,8 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 🧹 **Clean button** — frees RAM and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
 - 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set (70%, 80% or 90%), or when free RAM drops below 2 GB. Set it and forget it!
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
-- 🔔 **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / Exit.
+- 🔔 **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / About MemBai / Exit.
+- 👆 **About MemBai** — click the green M logo in the top-left corner (or the version number, or About MemBai in the tray menu) to see who made MemBai and how it was built! 💚
 - 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every 6 hours, even while it sits in the tray — and can update itself. When an update is found it shows a What's New prompt; when there is no update it stays silent. After an update it shows a What's New window with what changed. ✨
 - 🌙 **Dark, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
 - 🪶 **Tiny and fast** — one small MemBai.exe, about 110 KB. No installer, no bloat, no ads.
@@ -84,8 +85,14 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it. The tray icon changes colour with your RAM — green 🟢, orange 🟠, red 🔴!
 - **Start with Windows** 🚀 starts MemBai quietly in the tray at login.
 - **Esc** minimises to the tray, **Ctrl+Q** quits. Closing the window (✕) keeps MemBai in the tray — right-click the tray icon and pick Exit to quit for real. ⌨️
+- Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.1
+
+- 👆 **About MemBai is here!** — click the green M logo in the top-left corner (or the version number, or "About MemBai" in the tray menu) to open it. It shows who made the app and how it was built — WinForms, .NET Framework 4.8, one small exe — plus a link to the project page. Dragging the header still moves the window: only a real click on the logo opens About. 💚
+- 💚 Everything else from v1.5.0 is still here: green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.0
 
@@ -140,6 +147,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.1** — About MemBai (click the green M logo to meet the makers). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.0** — Themes removed (green only), automatic update check fixed, faster and lighter, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.4.0** — Clean Profiles (Light / Standard / Super), tray icon that changes colour, smaller window by default. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.3.0** — Game Mode (clean once, pause auto-clean while a game is fullscreen), a tiny always-on-top gaming window (removed in v1.4.0), see [CHANGELOG.md](CHANGELOG.md).

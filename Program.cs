@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.0 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.1 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -18,19 +18,16 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.0";
-        public const string AppVersionDisplay = "v1.5.0";
+        public const string AppVersion = "1.5.1";
+        public const string AppVersionDisplay = "v1.5.1";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.3.0 says the same thing in the same words.
+        // for v1.5.1 says the same thing in the same words.
         public const string CurrentChangelog =
-            "🎨 The colour themes are gone in v1.5.0 — MemBai is green only now, simpler and lighter. The gauge and the tray icon still change colour with your RAM (green / orange / red), because those warn you about high RAM.\n" +
-            "🔄 Automatic update check fixed! MemBai now checks for updates by itself — 20 seconds after it starts, and every 6 hours after that, even while it sits in the tray. Before, it only checked when the window opened, so it never checked on a normal login.\n" +
-            "⚡ Faster and lighter — the gauge, graph and stats reuse their drawing tools instead of making new ones every second, and the top memory hogs list pauses while the app is hidden in the tray.\n" +
-            "🐛 Bug fixes — the clean-history totals now work in every region, the profile buttons can no longer be switched in the middle of a clean, Clean Now from the tray is no longer blocked by the What's New window, and a second copy of MemBai can no longer run next to the first one after a crash.\n" +
-            "Everything else from v1.4.0 is still here: Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "👆 Tap the green M logo to meet the makers — click the M in the top-left corner (or the version number, or About MemBai in the tray menu) to open About MemBai. It shows who created the app — leebayouk & STVET — and how it was made.\n" +
+            "Everything else from v1.5.0 is still here: green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.
