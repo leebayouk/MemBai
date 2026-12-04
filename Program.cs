@@ -6,13 +6,14 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.0 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.1 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
     // HKCU\Software\MemBai; the log lives in
-    // %LocalAppData%\MemBai\startup.log (written only on errors, so a
-    // failure to open leaves a readable log instead of dying silently).
+    // %LocalAppData%\MemBai\startup.log (one line at start, one line
+    // per clean, plus errors — so a failure to open leaves a
+    // readable log instead of dying silently).
     static class Program
     {
         // The green M icon, loaded from the embedded resource

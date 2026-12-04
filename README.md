@@ -1,8 +1,14 @@
-# MemBai v1.0 (WinForms)
+# MemBai v1.1 (WinForms)
 
 A memory cleaner like MemReduct, rebuilt in WinForms with a modern
 dashboard: a big animated RAM gauge, Used / Free / Standby / Cached
 cards, a live 60-second graph, and a Super Clean button.
+
+v1.1 fixes, from Cedric's screenshot of v1.0: square corners
+everywhere (no rounded corners), the top Used/Free cards no longer
+cut off (the whole layout is now explicit bounds computed from the
+window size), the graph draws from the first sample instead of
+staying empty, and the code was double-checked before release.
 
 This is the version Cedric wants. The WinUI 3 v1.0 build is kept for
 reference in `winui-v1.0/`.

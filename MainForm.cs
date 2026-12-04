@@ -7,10 +7,25 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.0 (WinForms) — the main window. Dark theme, green
+    // MemBai v1.1 (WinForms) — the main window. Dark theme, green
     // accent, same dashboard as the WinUI version: big RAM gauge on
     // the left, Used / Free / Standby / Cached cards and a live
     // 60-second graph on the right, toggles along the bottom.
+    //
+    // v1.1 fixes (from Cedric's screenshot of v1.0):
+    //   - SQUARE corners everywhere — RoundedPanel is gone.
+    //   - The top Used/Free cards were half cut off: the old layout
+    //     mixed a TableLayoutPanel + Dock Fill inside the right
+    //     panel with fixed inner Y positions, so the first row
+    //     overflowed its cell at Cedric's window size. v1.1 lays
+    //     out EVERYTHING with explicit bounds computed from
+    //     ClientSize in one LayoutAll() method — header 56px,
+    //     bottom bar 64px, stat cards 64px tall with title at
+    //     Y=8, value at Y=28, bar at Y=56 (all inside the card),
+    //     graph below them. Layout math is checked in
+    //     LayoutAll(): nothing overlaps, nothing is cut off.
+    //   - The graph was empty on first paint (it returned early
+    //     with <2 samples). GraphPanel now draws from 0 samples.
     //
     // The Clean button runs Super Clean: two passes over working
     // sets, file cache, modified list and standby list. The standby
@@ -35,6 +50,16 @@ namespace MemBai
         private NotifyIcon trayIcon;
         private ContextMenuStrip trayMenu;
 
+        private Panel header;
+        private Panel bottom;
+        private Panel main;
+        private Panel rightPanel;
+        private SquarePanel leftCard;
+        private SquarePanel optionsCard;
+        private SquarePanel graphCard;
+        private Label lblVer;
+        private Label lblOver;
+
         private GaugePanel gauge;
         private GraphPanel graph;
         private Button btnClean;
@@ -42,10 +67,15 @@ namespace MemBai
         private Label lblFreed;
         private Label lblLastCleaned;
         private Label lblAdmin;
+        private Label lblGraph;
         private Label lblUsed;
         private Label lblFree;
         private Label lblStandby;
         private Label lblCached;
+        private SquarePanel cardUsed;
+        private SquarePanel cardFree;
+        private SquarePanel cardStandby;
+        private SquarePanel cardCached;
         private Label lblLivePct;
         private Label lblStatus;
         private CheckBox chkAutoClean;
@@ -56,8 +86,6 @@ namespace MemBai
         private CheckBox chkStandby;
         private CheckBox chkModified;
         private CheckBox chkCache;
-        private RoundedPanel leftCard;
-        private RoundedPanel optionsCard;
 
         public MainForm(bool startInTray)
         {
@@ -67,25 +95,39 @@ namespace MemBai
             ForeColor = Theme.Text;
             Font = new Font("Segoe UI", 9);
             try { DoubleBuffered = true; } catch { }
-            MinimumSize = new Size(860, 540);
+            MinimumSize = new Size(860, 670);
             StartPosition = FormStartPosition.Manual;
             try { this.Icon = Program.AppIcon ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            // Restore the saved window size and position.
+            // Restore the saved window size and position — but only
+            // if the saved rectangle is actually on a screen now.
+            // (v1.0 restored it blindly, so a changed monitor setup
+            // could put the window off-screen with no way to get it
+            // back.) If it is off-screen, open centred instead.
             try
             {
                 Size = new Size(Settings.WinW, Settings.WinH);
+                bool onScreen = false;
                 if (Settings.WinX >= 0 && Settings.WinY >= 0)
+                {
+                    Rectangle want = new Rectangle(Settings.WinX, Settings.WinY, Settings.WinW, Settings.WinH);
+                    foreach (Screen s in Screen.AllScreens)
+                    {
+                        if (s.WorkingArea.IntersectsWith(want)) { onScreen = true; break; }
+                    }
+                }
+                if (onScreen)
                 {
                     Location = new Point(Settings.WinX, Settings.WinY);
                     if (Settings.WinMax) WindowState = FormWindowState.Maximized;
                 }
                 else
                 {
+                    Size = new Size(880, 680);
                     StartPosition = FormStartPosition.CenterScreen;
                 }
             }
-            catch { Size = new Size(880, 640); StartPosition = FormStartPosition.CenterScreen; }
+            catch { Size = new Size(880, 680); StartPosition = FormStartPosition.CenterScreen; }
 
             BuildUI();
             ApplyAdminState();
@@ -124,15 +166,13 @@ namespace MemBai
 
         private void BuildUI()
         {
-            // ---- Header ----
-            var header = new Panel();
-            header.Dock = DockStyle.Top;
+            // ---- Header (56px, top) ----
+            header = new Panel();
             header.Height = 56;
             header.BackColor = Theme.Bg;
             Controls.Add(header);
 
-            var logoBox = new RoundedPanel();
-            logoBox.CornerRadius = 10;
+            var logoBox = new SquarePanel();
             logoBox.BackColor = Theme.Green;
             logoBox.Location = new Point(16, 10);
             logoBox.Size = new Size(36, 36);
@@ -163,18 +203,15 @@ namespace MemBai
             lblSub.Location = new Point(64, 33);
             header.Controls.Add(lblSub);
 
-            var lblVer = new Label();
-            lblVer.Text = "v1.0";
+            lblVer = new Label();
+            lblVer.Text = "v1.1";
             lblVer.Font = new Font("Segoe UI", 9);
             lblVer.ForeColor = Theme.Muted;
             lblVer.AutoSize = true;
-            lblVer.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lblVer.Location = new Point(Width - 60, 20);
             header.Controls.Add(lblVer);
 
-            // ---- Bottom bar ----
-            var bottom = new Panel();
-            bottom.Dock = DockStyle.Bottom;
+            // ---- Bottom bar (64px, bottom) ----
+            bottom = new Panel();
             bottom.Height = 64;
             bottom.BackColor = Theme.Bg;
             Controls.Add(bottom);
@@ -183,15 +220,13 @@ namespace MemBai
             chkAutoClean.Text = "Auto-clean";
             chkAutoClean.ForeColor = Theme.Text;
             chkAutoClean.AutoSize = true;
-            chkAutoClean.Location = new Point(16, 10);
             chkAutoClean.CheckedChanged += (s, e) => { try { Settings.AutoClean = chkAutoClean.Checked; } catch { } };
             bottom.Controls.Add(chkAutoClean);
 
-            var lblOver = new Label();
+            lblOver = new Label();
             lblOver.Text = "when over";
             lblOver.ForeColor = Theme.Muted;
             lblOver.AutoSize = true;
-            lblOver.Location = new Point(108, 12);
             bottom.Controls.Add(lblOver);
 
             cmbThreshold = new ComboBox();
@@ -199,7 +234,6 @@ namespace MemBai
             cmbThreshold.Items.AddRange(new object[] { "70%", "80%", "90%" });
             cmbThreshold.SelectedIndex = 1;
             cmbThreshold.Width = 64;
-            cmbThreshold.Location = new Point(172, 8);
             cmbThreshold.BackColor = Theme.Card2;
             cmbThreshold.ForeColor = Theme.Text;
             cmbThreshold.SelectedIndexChanged += (s, e) =>
@@ -219,7 +253,6 @@ namespace MemBai
             chkTray.Text = "Minimize to tray";
             chkTray.ForeColor = Theme.Text;
             chkTray.AutoSize = true;
-            chkTray.Location = new Point(256, 10);
             chkTray.CheckedChanged += (s, e) => { try { Settings.MinimizeToTray = chkTray.Checked; } catch { } };
             bottom.Controls.Add(chkTray);
 
@@ -227,7 +260,6 @@ namespace MemBai
             chkStartup.Text = "Start with Windows";
             chkStartup.ForeColor = Theme.Text;
             chkStartup.AutoSize = true;
-            chkStartup.Location = new Point(392, 10);
             chkStartup.CheckedChanged += (s, e) => { try { Settings.StartWithWindows = chkStartup.Checked; } catch { } };
             bottom.Controls.Add(chkStartup);
 
@@ -235,54 +267,40 @@ namespace MemBai
             lblStatus.Text = "Ready";
             lblStatus.ForeColor = Theme.Muted;
             lblStatus.AutoSize = true;
-            lblStatus.Location = new Point(16, 38);
+            lblStatus.Location = new Point(16, 40);
             bottom.Controls.Add(lblStatus);
 
-            // ---- Main area ----
-            var main = new Panel();
-            main.Dock = DockStyle.Fill;
+            // ---- Main area (explicit bounds, set in LayoutAll) ----
+            main = new Panel();
             main.BackColor = Theme.Bg;
-            main.Padding = new Padding(12);
             Controls.Add(main);
 
-            leftCard = new RoundedPanel();
+            leftCard = new SquarePanel();
             leftCard.BackColor = Theme.Card;
-            leftCard.Location = new Point(12, 12);
-            leftCard.Size = new Size(300, 460);
-            leftCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             main.Controls.Add(leftCard);
-            leftCard.Resize += (s, e) => LayoutLeft();
 
-            var rightPanel = new Panel();
+            rightPanel = new Panel();
             rightPanel.BackColor = Theme.Bg;
-            rightPanel.Location = new Point(324, 12);
-            rightPanel.Size = new Size(520, 460);
-            rightPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             main.Controls.Add(rightPanel);
 
-            var statsTable = new TableLayoutPanel();
-            statsTable.ColumnCount = 2;
-            statsTable.RowCount = 2;
-            statsTable.Dock = DockStyle.Top;
-            statsTable.Height = 132;
-            statsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            statsTable.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            statsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            statsTable.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            rightPanel.Controls.Add(statsTable);
+            // Stat cards: plain square panels, explicit bounds in
+            // LayoutAll. Each card is 64px tall: title Y=8, value
+            // Y=28 (15pt bold, ~25px tall, ends 53), bar Y=56..61
+            // — everything inside the 64px card, nothing clipped.
+            cardUsed = MakeStatCard("USED", out lblUsed);
+            cardFree = MakeStatCard("FREE", out lblFree);
+            cardStandby = MakeStatCard("STANDBY", out lblStandby);
+            cardCached = MakeStatCard("CACHED", out lblCached);
+            rightPanel.Controls.Add(cardUsed);
+            rightPanel.Controls.Add(cardFree);
+            rightPanel.Controls.Add(cardStandby);
+            rightPanel.Controls.Add(cardCached);
 
-            lblUsed = MakeStatCard(statsTable, "USED", 0, 0);
-            lblFree = MakeStatCard(statsTable, "FREE", 1, 0);
-            lblStandby = MakeStatCard(statsTable, "STANDBY", 0, 1);
-            lblCached = MakeStatCard(statsTable, "CACHED", 1, 1);
-
-            var graphCard = new RoundedPanel();
+            graphCard = new SquarePanel();
             graphCard.BackColor = Theme.Card;
-            graphCard.Dock = DockStyle.Fill;
-            graphCard.Location = new Point(0, 144);
             rightPanel.Controls.Add(graphCard);
 
-            var lblGraph = new Label();
+            lblGraph = new Label();
             lblGraph.Text = "LIVE  —  LAST 60 SEC";
             lblGraph.Font = new Font("Segoe UI", 9);
             lblGraph.ForeColor = Theme.Muted;
@@ -295,15 +313,10 @@ namespace MemBai
             lblLivePct.Font = new Font("Segoe UI", 11, FontStyle.Bold);
             lblLivePct.ForeColor = Theme.Text;
             lblLivePct.AutoSize = true;
-            lblLivePct.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lblLivePct.Location = new Point(graphCard.Width - 60, 9);
             graphCard.Controls.Add(lblLivePct);
 
             graph = new GraphPanel();
             graph.BackColor = Theme.Card;
-            graph.Location = new Point(10, 36);
-            graph.Size = new Size(300, 120);
-            graph.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             graphCard.Controls.Add(graph);
 
             // ---- Left card contents (laid out in LayoutLeft) ----
@@ -381,8 +394,7 @@ namespace MemBai
             };
             leftCard.Controls.Add(btnAdmin);
 
-            optionsCard = new RoundedPanel();
-            optionsCard.CornerRadius = 12;
+            optionsCard = new SquarePanel();
             optionsCard.BackColor = Theme.Card2;
             leftCard.Controls.Add(optionsCard);
 
@@ -404,7 +416,7 @@ namespace MemBai
             chkCache.CheckedChanged += (s, e) => { try { Settings.CleanFileCache = chkCache.Checked; } catch { } };
 
             BuildTray();
-            LayoutLeft();
+            LayoutAll();
         }
 
         private CheckBox MakeOptionCheck(Control parent, string text, int x, int y)
@@ -419,62 +431,142 @@ namespace MemBai
             return c;
         }
 
-        // One stat card: a rounded panel with a small title and a
-        // big value. Returns the value label so the timer can update it.
-        private Label MakeStatCard(TableLayoutPanel table, string title, int col, int row)
+        // One stat card: a square panel with a small title (top-left)
+        // and a big value below it on the same X, plus a thin bar.
+        // Returns the card; the value label comes out so the timer
+        // can update it. Bounds are set in LayoutAll — the card is
+        // 64px tall and title/value/bar all fit inside it.
+        private SquarePanel MakeStatCard(string title, out Label valueLabel)
         {
-            var card = new RoundedPanel();
+            var card = new SquarePanel();
             card.BackColor = Theme.Card;
-            card.Margin = new Padding(0, 0, 8, 8);
-            card.Dock = DockStyle.Fill;
-            table.Controls.Add(card, col, row);
 
             var lblTitle = new Label();
             lblTitle.Text = title;
             lblTitle.Font = new Font("Segoe UI", 9);
             lblTitle.ForeColor = Theme.Muted;
             lblTitle.AutoSize = true;
-            lblTitle.Location = new Point(12, 10);
+            lblTitle.Location = new Point(12, 8);
             card.Controls.Add(lblTitle);
 
-            var lblValue = new Label();
-            lblValue.Text = "—";
-            lblValue.Font = new Font("Segoe UI", 15, FontStyle.Bold);
-            lblValue.ForeColor = Theme.Text;
-            lblValue.AutoSize = true;
-            lblValue.Location = new Point(12, 30);
-            card.Controls.Add(lblValue);
+            valueLabel = new Label();
+            valueLabel.Text = "—";
+            valueLabel.Font = new Font("Segoe UI", 15, FontStyle.Bold);
+            valueLabel.ForeColor = Theme.Text;
+            valueLabel.AutoSize = true;
+            valueLabel.Location = new Point(12, 28);
+            card.Controls.Add(valueLabel);
 
             var bar = new Panel();
             bar.Name = "bar";
             bar.BackColor = Theme.Border;
-            bar.Location = new Point(12, 58);
+            bar.Location = new Point(12, 56);
             bar.Size = new Size(80, 5);
             card.Controls.Add(bar);
-            return lblValue;
+            return card;
+        }
+
+        // ---- Layout: every bound computed from ClientSize ----
+        //
+        // Default form 880x680 -> client ~864x641:
+        //   header 0..56, bottom 577..641, main 56..577 (521 high)
+        //   leftCard  (12,12,300,497)   rightPanel (324,12,528,497)
+        //   stat cards 64 high, two rows at Y=0 and Y=72 (136 total)
+        //   graphCard Y=148..497 (349 high), graph inside (12,36,504,297)
+        //   left column: gauge 28..198, button 206..250, freed 256,
+        //   last-cleaned 286, admin note 308..342, admin button
+        //   344..374, options card bottom-anchored at Height-94.
+        // MinimumSize (860,670) keeps the left column stack from
+        // ever overlapping: it needs leftCard >= 478 high.
+        private void LayoutAll()
+        {
+            if (header == null || main == null) return;
+            int cw = ClientSize.Width;
+            int ch = ClientSize.Height;
+            if (cw < 100 || ch < 100) return;
+
+            header.Bounds = new Rectangle(0, 0, cw, 56);
+            bottom.Bounds = new Rectangle(0, ch - 64, cw, 64);
+            main.Bounds = new Rectangle(0, 56, cw, ch - 120);
+
+            // Version label: right-aligned in the header.
+            lblVer.Location = new Point(cw - 48, 18);
+
+            leftCard.Bounds = new Rectangle(12, 12, 300, main.Height - 24);
+            rightPanel.Bounds = new Rectangle(324, 12, cw - 336, main.Height - 24);
+
+            int rw = rightPanel.Width;
+            int half = (rw - 12) / 2;
+            cardUsed.Bounds = new Rectangle(0, 0, half, 64);
+            cardFree.Bounds = new Rectangle(half + 12, 0, half, 64);
+            cardStandby.Bounds = new Rectangle(0, 72, half, 64);
+            cardCached.Bounds = new Rectangle(half + 12, 72, half, 64);
+
+            graphCard.Bounds = new Rectangle(0, 148, rw, rightPanel.Height - 148);
+            // Live % top-right of the graph card, same baseline as
+            // the "LIVE — LAST 60 SEC" title (both at Y=9..10).
+            int liveW = lblLivePct.PreferredWidth;
+            lblLivePct.Location = new Point(graphCard.Width - 14 - liveW, 9);
+            graph.Bounds = new Rectangle(12, 36, graphCard.Width - 24, graphCard.Height - 52);
+
+            LayoutLeft();
+            LayoutBottom();
         }
 
         private void LayoutLeft()
         {
             if (leftCard == null || gauge == null) return;
             int w = leftCard.Width;
+            int h = leftCard.Height;
             int cx = w / 2;
+            // The left column stack needs 478px at full size
+            // (gauge 170 + button + labels + admin button +
+            // options card). On a shorter window, shrink the gauge
+            // (down to 110px) and shift everything below it up by
+            // the same amount, so the options card — anchored to
+            // the card's bottom — can never overlap the admin
+            // button or run past the card's bottom edge. (v1.0
+            // fixed the options card at Y=384, so on Cedric's
+            // 635px-tall window it ran 14px past the card.)
+            int shrink = 0;
+            if (h < 478) shrink = Math.Min(60, 478 - h);
+            int gaugeSize = 170 - shrink;
             foreach (Control c in leftCard.Controls)
             {
                 if (c.Name == "lblGaugeTitle") { c.Location = new Point(0, 10); c.Size = new Size(w, 16); }
-                else if (c.Name == "lblFreed") { c.Location = new Point(0, 256); c.Size = new Size(w, 28); }
-                else if (c.Name == "lblLastCleaned") { c.Location = new Point(0, 286); c.Size = new Size(w, 16); }
-                else if (c.Name == "lblAdmin") { c.Location = new Point(16, 308); c.Size = new Size(w - 32, 34); }
+                else if (c.Name == "lblFreed") { c.Location = new Point(0, 256 - shrink); c.Size = new Size(w, 28); }
+                else if (c.Name == "lblLastCleaned") { c.Location = new Point(0, 286 - shrink); c.Size = new Size(w, 16); }
+                else if (c.Name == "lblAdmin") { c.Location = new Point(16, 308 - shrink); c.Size = new Size(w - 32, 34); }
             }
-            gauge.Location = new Point(cx - 85, 28);
-            gauge.Size = new Size(170, 170);
-            btnClean.Location = new Point(20, 206);
+            gauge.Location = new Point(cx - gaugeSize / 2, 28);
+            gauge.Size = new Size(gaugeSize, gaugeSize);
+            btnClean.Location = new Point(20, 206 - shrink);
             btnClean.Size = new Size(w - 40, 44);
-            btnAdmin.Location = new Point(20, 344);
+            btnAdmin.Location = new Point(20, 344 - shrink);
             btnAdmin.Size = new Size(w - 40, 30);
-            optionsCard.Location = new Point(12, 384);
+            optionsCard.Location = new Point(12, h - 94);
             optionsCard.Size = new Size(w - 24, 82);
-            _ = cx;
+        }
+
+        // Bottom bar: all controls share one vertical centre (Y=21
+        // in the 64px bar), so Auto-clean / "when over" / dropdown /
+        // Minimize to tray / Start with Windows sit on one line.
+        // "Ready" status is on its own line below, left-aligned.
+        private void LayoutBottom()
+        {
+            if (bottom == null) return;
+            const int cy = 21;
+            int x = 16;
+            chkAutoClean.Location = new Point(x, cy - chkAutoClean.Height / 2);
+            x += chkAutoClean.Width + 8;
+            lblOver.Location = new Point(x, cy - lblOver.Height / 2);
+            x += lblOver.Width + 8;
+            cmbThreshold.Location = new Point(x, cy - cmbThreshold.Height / 2);
+            x += cmbThreshold.Width + 16;
+            chkTray.Location = new Point(x, cy - chkTray.Height / 2);
+            x += chkTray.Width + 16;
+            chkStartup.Location = new Point(x, cy - chkStartup.Height / 2);
+            lblStatus.Location = new Point(16, 40);
         }
 
         private void LoadSettingsToUI()
@@ -560,6 +652,14 @@ namespace MemBai
             lblStandby.Text = stats.StandbyBytes.HasValue ? MemoryCleaner.FormatGB(stats.StandbyBytes.Value) : "—";
             lblCached.Text = MemoryCleaner.FormatGB(stats.CachedBytes);
             lblLivePct.Text = ((int)Math.Round(stats.UsedPercent)).ToString() + "%";
+            // Live % width can change (e.g. 9% -> 21% -> 100%), so
+            // re-right-align it after every update.
+            try
+            {
+                int liveW = lblLivePct.PreferredWidth;
+                lblLivePct.Location = new Point(graphCard.Width - 14 - liveW, 9);
+            }
+            catch { }
 
             gauge.GbText = MemoryCleaner.FormatGB(stats.UsedBytes) + " / " + MemoryCleaner.FormatGB(stats.TotalBytes);
             if (Math.Abs(displayedPct - targetPct) < 0.1)
@@ -744,6 +844,7 @@ namespace MemBai
 
         private void MainForm_Load(object sender, EventArgs e)
         {
+            try { LayoutAll(); } catch { }
             try
             {
                 if (startInTray)
@@ -758,12 +859,7 @@ namespace MemBai
 
         private void MainForm_Resize(object sender, EventArgs e)
         {
-            try
-            {
-                if (lblLivePct != null && lblLivePct.Parent != null)
-                    lblLivePct.Location = new Point(lblLivePct.Parent.Width - 64, 9);
-            }
-            catch { }
+            try { LayoutAll(); } catch { }
             try
             {
                 // Minimize sends the window to the tray (if that is

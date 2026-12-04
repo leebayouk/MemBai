@@ -1,4 +1,4 @@
-MemBai v1.0 (WinForms) — how to build
+MemBai v1.1 (WinForms) — how to build
 =====================================
 
 The easy way: GitHub cloud build

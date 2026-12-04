@@ -6,12 +6,14 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // Owner-drawn controls for the MemBai dashboard. Every panel
-    // that repaints often is double-buffered, and rounded shapes are
-    // drawn in Paint and clipped to the rounded shape — the same
-    // no-flicker rules as the GamesBai WinForms launcher. There is
-    // no Mica in WinForms, so the cards are dark solid colours with
-    // rounded corners instead.
+    // Owner-drawn controls for the MemBai dashboard. v1.1: SQUARE
+    // corners everywhere — Cedric asked for the rounded corners to
+    // go (same as GamesBai v6.7). Every card is a plain square
+    // panel with a 1px border. The gauge RING stays circular (that
+    // is a circle, not a corner). Every panel that repaints often
+    // is double-buffered — the same no-flicker rules as the
+    // GamesBai WinForms launcher. There is no Mica in WinForms,
+    // so the cards are dark solid colours.
 
     internal static class Theme
     {
@@ -33,26 +35,13 @@ namespace MemBai
             if (pct > 75) return Orange;
             return Green;
         }
-
-        public static GraphicsPath RoundedRect(Rectangle r, int radius)
-        {
-            int d = radius * 2;
-            var path = new GraphicsPath();
-            path.AddArc(r.X, r.Y, d, d, 180, 90);
-            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-            path.CloseFigure();
-            return path;
-        }
     }
 
-    // A panel that paints itself as a rounded dark card.
-    internal class RoundedPanel : Panel
+    // A panel that paints itself as a SQUARE dark card: full square
+    // fill plus a 1px square border. No rounded path anywhere.
+    internal class SquarePanel : Panel
     {
-        public int CornerRadius = 16;
-
-        public RoundedPanel()
+        public SquarePanel()
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -61,22 +50,19 @@ namespace MemBai
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            // Do nothing: OnPaint draws the rounded background.
+            // Do nothing: OnPaint draws the square background.
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Theme.RoundedRect(r, CornerRadius))
             using (SolidBrush brush = new SolidBrush(BackColor))
             {
-                g.FillPath(brush, path);
-                using (Pen pen = new Pen(Theme.Border, 1))
-                {
-                    g.DrawPath(pen, path);
-                }
+                g.FillRectangle(brush, 0, 0, Width, Height);
+            }
+            using (Pen pen = new Pen(Theme.Border, 1))
+            {
+                g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
             }
             base.OnPaint(e);
         }
@@ -84,7 +70,11 @@ namespace MemBai
 
     // The big circular RAM gauge, drawn with GDI+: a track ring, a
     // coloured arc (green <75%, orange 75-85%, red >85%), the % in
-    // the middle and the GB below it.
+    // the middle and the GB below it. Text is drawn with a centred
+    // StringFormat so % / GB / status are all centred on the gauge
+    // centre X. The panel background is filled square first (v1.0
+    // left it unpainted, which showed as a black square behind
+    // the gauge in Cedric's screenshot).
     internal class GaugePanel : Panel
     {
         public double Percent = 0;
@@ -105,6 +95,13 @@ namespace MemBai
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
+            // Square background fill — never leave the panel
+            // unpainted (that was the black square in v1.0).
+            using (SolidBrush bg = new SolidBrush(BackColor))
+            {
+                g.FillRectangle(bg, 0, 0, Width, Height);
+            }
+
             int size = Math.Min(Width, Height) - 16;
             if (size < 40) return;
             int x = (Width - size) / 2;
@@ -124,34 +121,46 @@ namespace MemBai
                 if (sweep > 0.5f) g.DrawArc(arc, ring, -90, sweep);
             }
 
-            string pct = ((int)Math.Round(Percent)).ToString() + "%";
-            using (Font f = new Font("Segoe UI", 28, FontStyle.Bold))
-            using (SolidBrush b = new SolidBrush(Theme.Text))
+            // Centred text in fixed bands around the centre, so the
+            // % / GB / status lines can never drift left or right.
+            using (StringFormat centre = new StringFormat())
             {
-                SizeF s = g.MeasureString(pct, f);
-                g.DrawString(pct, f, b, (Width - s.Width) / 2, Height / 2 - s.Height / 2 - 8);
-            }
-            if (!string.IsNullOrEmpty(GbText))
-            {
-                using (Font f = new Font("Segoe UI", 10))
-                using (SolidBrush b = new SolidBrush(Theme.Muted))
+                centre.Alignment = StringAlignment.Center;
+                centre.LineAlignment = StringAlignment.Center;
+                string pct = ((int)Math.Round(Percent)).ToString() + "%";
+                using (Font f = new Font("Segoe UI", 28, FontStyle.Bold))
+                using (SolidBrush b = new SolidBrush(Theme.Text))
                 {
-                    SizeF s = g.MeasureString(GbText, f);
-                    g.DrawString(GbText, f, b, (Width - s.Width) / 2, Height / 2 + 16);
+                    g.DrawString(pct, f, b, new RectangleF(0, Height / 2 - 36, Width, 40), centre);
                 }
-            }
-            using (Font f = new Font("Segoe UI", 9))
-            using (SolidBrush b = new SolidBrush(c))
-            {
-                string status = Percent > 85 ? "Very high" : Percent > 75 ? "High" : "Normal";
-                SizeF s = g.MeasureString(status, f);
-                g.DrawString(status, f, b, (Width - s.Width) / 2, Height / 2 + 36);
+                if (!string.IsNullOrEmpty(GbText))
+                {
+                    using (Font f = new Font("Segoe UI", 10))
+                    using (SolidBrush b = new SolidBrush(Theme.Muted))
+                    {
+                        g.DrawString(GbText, f, b, new RectangleF(0, Height / 2 + 10, Width, 18), centre);
+                    }
+                }
+                using (Font f = new Font("Segoe UI", 9))
+                using (SolidBrush b = new SolidBrush(c))
+                {
+                    string status = Percent > 85 ? "Very high" : Percent > 75 ? "High" : "Normal";
+                    g.DrawString(status, f, b, new RectangleF(0, Height / 2 + 30, Width, 16), centre);
+                }
             }
         }
     }
 
     // The live 60-second graph: a polyline with a translucent area
-    // fill underneath, on a double-buffered panel.
+    // fill underneath, on a double-buffered panel. v1.1 fixes the
+    // empty graph from Cedric's screenshot:
+    //   - 0 samples: a flat dashed line at 0% so the panel is never
+    //     empty black, plus grid and axis labels.
+    //   - 1 sample: a short flat line at that % on the right edge
+    //     plus a dot — a line from the first paint, not nothing.
+    //   - 2+ samples: the full line, right-aligned so the newest
+    //     point is always at the right edge (old points scroll
+    //     left as history fills up).
     internal class GraphPanel : Panel
     {
         public List<double> History = new List<double>();
@@ -170,11 +179,15 @@ namespace MemBai
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath path = Theme.RoundedRect(r, 12))
-            using (SolidBrush brush = new SolidBrush(BackColor))
+            // Square background fill + 1px border (v1.0 drew a
+            // rounded path here and left the corners unpainted).
+            using (SolidBrush bg = new SolidBrush(BackColor))
             {
-                g.FillPath(brush, path);
+                g.FillRectangle(bg, 0, 0, Width, Height);
+            }
+            using (Pen border = new Pen(Theme.Border, 1))
+            {
+                g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
             }
 
             int padL = 8, padR = 8, padT = 8, padB = 18;
@@ -191,39 +204,73 @@ namespace MemBai
                 }
             }
 
-            if (History == null || History.Count < 2) return;
+            int count = (History == null) ? 0 : History.Count;
+            float baseY = padT + h; // 0% line (bottom of the plot)
 
-            PointF[] pts = new PointF[History.Count];
-            for (int i = 0; i < History.Count; i++)
+            if (count == 0)
             {
-                double pct = History[i];
-                if (pct < 0) pct = 0;
-                if (pct > 100) pct = 100;
-                float px = padL + (float)(w * i / 59.0);
-                float py = padT + (float)(h * (1.0 - pct / 100.0));
-                pts[i] = new PointF(px, py);
-            }
-
-            using (GraphicsPath area = new GraphicsPath())
-            {
-                area.AddLines(pts);
-                area.AddLine(pts[pts.Length - 1], new PointF(pts[pts.Length - 1].X, padT + h));
-                area.AddLine(new PointF(pts[pts.Length - 1].X, padT + h), new PointF(pts[0].X, padT + h));
-                area.CloseFigure();
-                using (SolidBrush fill = new SolidBrush(Color.FromArgb(36, 0x22, 0xC5, 0x5E)))
+                // Nothing sampled yet: flat dashed line at 0% so
+                // the panel is never empty black.
+                using (Pen dashed = new Pen(Theme.Muted, 1))
                 {
-                    g.FillPath(fill, area);
+                    dashed.DashStyle = DashStyle.Dash;
+                    g.DrawLine(dashed, padL, baseY, padL + w, baseY);
                 }
             }
-            using (Pen line = new Pen(Theme.Green, 2))
+            else if (count == 1)
             {
-                g.DrawLines(line, pts);
+                // One sample: short flat line at that % on the
+                // right edge, plus a dot.
+                double pct = History[0];
+                if (pct < 0) pct = 0;
+                if (pct > 100) pct = 100;
+                float py = padT + (float)(h * (1.0 - pct / 100.0));
+                float x0 = padL + w - 40;
+                if (x0 < padL) x0 = padL;
+                using (Pen line = new Pen(Theme.Green, 2))
+                {
+                    g.DrawLine(line, x0, py, padL + w, py);
+                }
+                using (SolidBrush dot = new SolidBrush(Theme.Green))
+                {
+                    g.FillEllipse(dot, padL + w - 3, py - 3, 6, 6);
+                }
             }
-
-            PointF last = pts[pts.Length - 1];
-            using (SolidBrush dot = new SolidBrush(Theme.Green))
+            else
             {
-                g.FillEllipse(dot, last.X - 3, last.Y - 3, 6, 6);
+                // Right-aligned: newest point at the right edge.
+                PointF[] pts = new PointF[count];
+                for (int i = 0; i < count; i++)
+                {
+                    double pct = History[i];
+                    if (pct < 0) pct = 0;
+                    if (pct > 100) pct = 100;
+                    float px = padL + (float)(w * (i + (60 - count)) / 59.0);
+                    float py = padT + (float)(h * (1.0 - pct / 100.0));
+                    pts[i] = new PointF(px, py);
+                }
+
+                using (GraphicsPath area = new GraphicsPath())
+                {
+                    area.AddLines(pts);
+                    area.AddLine(pts[pts.Length - 1], new PointF(pts[pts.Length - 1].X, baseY));
+                    area.AddLine(new PointF(pts[pts.Length - 1].X, baseY), new PointF(pts[0].X, baseY));
+                    area.CloseFigure();
+                    using (SolidBrush fill = new SolidBrush(Color.FromArgb(36, 0x22, 0xC5, 0x5E)))
+                    {
+                        g.FillPath(fill, area);
+                    }
+                }
+                using (Pen line = new Pen(Theme.Green, 2))
+                {
+                    g.DrawLines(line, pts);
+                }
+
+                PointF last = pts[pts.Length - 1];
+                using (SolidBrush dot = new SolidBrush(Theme.Green))
+                {
+                    g.FillEllipse(dot, last.X - 3, last.Y - 3, 6, 6);
+                }
             }
 
             using (Font f = new Font("Segoe UI", 8))

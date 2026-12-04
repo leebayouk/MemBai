@@ -56,6 +56,17 @@ namespace MemBai
             // Standby is only set when the native standby query
             // works. When it does not, it stays null and the UI
             // shows "—" instead of a made-up number.
+            //
+            // NUMBERS SANITY (audit, v1.1): Used = Total - Available
+            // and Free = Available, so Used + Free = Total always
+            // holds (e.g. 3.3 + 12.6 = 15.9 GB). Standby and Cached
+            // are SUB-PARTS of Available, not extra RAM on top of
+            // it — they are never added to Used or Free, so nothing
+            // is double-counted. Cached (SystemCache) and Standby
+            // do overlap each other (standby pages sit inside the
+            // system cache), which is why Cached can read slightly
+            // below Standby; both are reported as-is from their own
+            // native calls, taken moments apart.
             public long? StandbyBytes;
         }
 
@@ -297,7 +308,16 @@ namespace MemBai
                 tp.PrivilegeCount = 1;
                 tp.Privileges.Luid = luid;
                 tp.Privileges.Attributes = SE_PRIVILEGE_ENABLED;
-                return AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+                bool ok = AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+                if (!ok) return false;
+                // AUDIT FIX (v1.1): AdjustTokenPrivileges returns
+                // true even when the privilege was NOT actually
+                // granted — in that case GetLastError is 1300
+                // (ERROR_NOT_ALL_ASSIGNED). v1.0 treated that as
+                // success. A non-admin token has no such privilege,
+                // so report failure honestly; the clean still tries
+                // and the admin gate + result flags say what ran.
+                return Marshal.GetLastWin32Error() != 1300;
             }
             catch { return false; }
             finally
@@ -452,9 +472,15 @@ namespace MemBai
             {
                 try
                 {
-                    WindowsIdentity id = WindowsIdentity.GetCurrent();
-                    WindowsPrincipal p = new WindowsPrincipal(id);
-                    return p.IsInRole(WindowsBuiltInRole.Administrator);
+                    // AUDIT FIX (v1.1): WindowsIdentity is
+                    // IDisposable — v1.0 never disposed it (small
+                    // handle leak on every check, and IsAdmin is
+                    // called on every clean).
+                    using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+                    {
+                        WindowsPrincipal p = new WindowsPrincipal(id);
+                        return p.IsInRole(WindowsBuiltInRole.Administrator);
+                    }
                 }
                 catch { return false; }
             }

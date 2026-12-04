@@ -109,7 +109,7 @@ namespace MemBai
 
         public static int WinH
         {
-            get { int v = 640; try { v = Convert.ToInt32(Get("WinH", 640)); } catch { } return v < 540 ? 540 : v; }
+            get { int v = 680; try { v = Convert.ToInt32(Get("WinH", 680)); } catch { } return v < 600 ? 600 : v; }
             set { Set("WinH", value); }
         }
 
