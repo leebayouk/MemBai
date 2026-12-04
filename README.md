@@ -4,13 +4,13 @@
 
 **An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.9-22c55e?style=for-the-badge)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-v1.5.10-22c55e?style=for-the-badge)](../../releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
 [![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
 [![Size](https://img.shields.io/badge/Size-%7E130%20KB-10b981?style=for-the-badge)](#-download--install)
 
-[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v159) • [💚 About MemBai](#about-membai)
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1510) • [💚 About MemBai](#about-membai)
 
 </div>
 
@@ -18,7 +18,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.9:** 🌙 **Tray menu redesigned!** — the right-click menu in the tray is dark like the app now, not the big white Windows menu, and a little more compact too.
+> ✨ **New in v1.5.10:** 🟢 **Gauge track is back!** — the grey ring is back around the RAM circle. 🌙 **Tray menu hover fixed!** — the hover is barely there now, not a bright highlight, and the whole menu is smaller.
 
 ---
 
@@ -102,6 +102,12 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.10
+
+- 🟢 **Gauge track is back!** — the grey ring is back around the RAM circle, the same clear mid-grey (#5C5C5C) as v1.5.5, so you can see how much of the circle is still unused. The borderless gauge area from v1.5.8 stays: no border around the left card and no black panel edge.
+- 🌙 **Tray menu hover fixed, and the menu is smaller!** — the hover when you move the mouse over an item is barely there now (a very dark grey, almost the same as the menu), not a bright highlight, and the whole menu is smaller (8pt text, tighter padding). Every item is exactly the same.
+- 💚 Everything else from v1.5.9 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.9
 
@@ -209,6 +215,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.10** — Gauge track is back, tray menu hover fixed and menu smaller. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.9** — Tray menu redesigned (dark like the app, green checkmarks, more compact). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.8** — Gauge redesigned (no border/panel edge around the RAM circle any more), new "Check for updates" button in the main window. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.7** — Gauge track invisible (same colour as the card). See [CHANGELOG.md](CHANGELOG.md).

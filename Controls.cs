@@ -30,6 +30,14 @@ namespace MemBai
         public static readonly Color Border = Color.FromArgb(0x3A, 0x3A, 0x3A);
         public static readonly Color Text = Color.FromArgb(0xF0, 0xF0, 0xF0);
         public static readonly Color Muted = Color.FromArgb(0x9A, 0x9A, 0x9A);
+        // v1.5.10: tray-menu hover. The v1.5.9 hover used Card2
+        // (#2C2C2C) and on the real PC it showed as a clear
+        // lighter band across the whole row whenever the cursor
+        // moved over an item. The hover must be barely there:
+        // #2A2A2A is only 5 levels above the #252525 menu
+        // background, so the row is just a touch lighter —
+        // no bright highlight, no border.
+        public static readonly Color MenuHover = Color.FromArgb(0x2A, 0x2A, 0x2A);
         public static readonly Color Green = Color.FromArgb(0x22, 0xC5, 0x5E);
         public static readonly Color GreenDark = Color.FromArgb(0x16, 0xA3, 0x4A);
         public static readonly Color Orange = Color.FromArgb(0xF5, 0x9E, 0x0B);
@@ -125,18 +133,26 @@ namespace MemBai
     {
         public override Color ToolStripDropDownBackground { get { return Ui.Card; } }
         public override Color MenuBorder { get { return Ui.Border; } }
-        public override Color MenuItemBorder { get { return Ui.Border; } }
-        public override Color MenuItemSelected { get { return Ui.Card2; } }
-        public override Color MenuItemSelectedGradientBegin { get { return Ui.Card2; } }
-        public override Color MenuItemSelectedGradientEnd { get { return Ui.Card2; } }
-        public override Color MenuItemPressedGradientBegin { get { return Ui.Card2; } }
-        public override Color MenuItemPressedGradientEnd { get { return Ui.Card2; } }
+        public override Color MenuItemBorder { get { return Ui.MenuHover; } }
+        // v1.5.10: the hover/pressed colours are ALL the same
+        // barely-lighter MenuHover (#2A2A2A). The base renderer
+        // consults several of these in different paths (selected
+        // fill, pressed fill, check background), so every one of
+        // them is set here — no path can fall back to a bright
+        // default highlight. The check column background is the
+        // same colour too, so a hovered row is one uniform
+        // barely-lighter band, not a bright box behind the tick.
+        public override Color MenuItemSelected { get { return Ui.MenuHover; } }
+        public override Color MenuItemSelectedGradientBegin { get { return Ui.MenuHover; } }
+        public override Color MenuItemSelectedGradientEnd { get { return Ui.MenuHover; } }
+        public override Color MenuItemPressedGradientBegin { get { return Ui.MenuHover; } }
+        public override Color MenuItemPressedGradientEnd { get { return Ui.MenuHover; } }
         public override Color ImageMarginGradientBegin { get { return Ui.Card; } }
         public override Color ImageMarginGradientMiddle { get { return Ui.Card; } }
         public override Color ImageMarginGradientEnd { get { return Ui.Card; } }
-        public override Color CheckBackground { get { return Ui.Card2; } }
-        public override Color CheckSelectedBackground { get { return Ui.Card2; } }
-        public override Color CheckPressedBackground { get { return Ui.Card2; } }
+        public override Color CheckBackground { get { return Ui.MenuHover; } }
+        public override Color CheckSelectedBackground { get { return Ui.MenuHover; } }
+        public override Color CheckPressedBackground { get { return Ui.MenuHover; } }
         public override Color SeparatorDark { get { return Ui.Border; } }
         public override Color SeparatorLight { get { return Ui.Card; } }
         public override Color MenuStripGradientBegin { get { return Ui.Card; } }
@@ -155,7 +171,10 @@ namespace MemBai
     internal sealed class DarkTrayRenderer : ToolStripProfessionalRenderer
     {
         private static readonly SolidBrush MenuBrush = new SolidBrush(Ui.Card);
-        private static readonly SolidBrush HoverBrush = new SolidBrush(Ui.Card2);
+        // v1.5.10: hover fill is the barely-lighter MenuHover
+        // (#2A2A2A), not Card2 (#2C2C2C) — the v1.5.9 hover
+        // showed as a clear light band on the real PC.
+        private static readonly SolidBrush HoverBrush = new SolidBrush(Ui.MenuHover);
         private static readonly Pen BorderPen = new Pen(Ui.Border, 1);
         private static readonly Pen CheckPen = new Pen(Ui.Green, 2);
 
@@ -185,6 +204,13 @@ namespace MemBai
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
+            // v1.5.10: hover is a barely-lighter flat fill and
+            // nothing else — no border is drawn around the
+            // hovered item (the base renderer would outline it
+            // with MenuItemBorder, and MenuItemBorder is set to
+            // the same MenuHover in DarkMenuColors, so even a
+            // base-class path cannot draw a contrasting edge).
+            // Disabled info lines never get a hover fill.
             if (e.Item.Selected && e.Item.Enabled)
                 e.Graphics.FillRectangle(HoverBrush, e.Item.Bounds);
         }
@@ -212,27 +238,17 @@ namespace MemBai
         }
     }
 
-    // The big circular RAM gauge, drawn with GDI+: a coloured
-    // arc (green <75%, orange 75-85%, red >85%) with a subtle
-    // glow in the same colour, the % in the middle and the GB
-    // below it. NO track ring at all, and NO panel edge:
-    // v1.5.8 redesign. Pixel proof from the v1.5.7
-    // screenshot: a 1px (19,19,19) line runs exactly along
-    // the TOP edge (y=94, x77-245) and the LEFT edge
-    // (x=76, y95-263) of the GaugePanel rectangle — and
-    // nowhere else. That is the panel control's own edge:
-    // OnPaintBackground was suppressed (empty override), so
-    // the 1px top/left edge was never painted and showed
-    // dark, while the track (already invisible #252525 in
-    // v1.5.7) was never the line at all. So the gauge is
-    // redesigned, not re-shaded: the track is gone for
-    // good, the panel paints its background (edges
-    // included, with a 1px outset fill), its border is
-    // explicitly None, and the ring is inset further from
-    // the panel edge. Only the coloured arc shows, floating
-    // on the plain card with nothing around it. Text is
-    // drawn with a centred StringFormat so % / GB / status
-    // are all centred on the gauge centre X.
+    // The big circular RAM gauge, drawn with GDI+: a mid-grey
+    // track ring with a coloured arc on top of it (green <75%,
+    // orange 75-85%, red >85%), a subtle glow in the same
+    // colour, the % in the middle and the GB below it.
+    // v1.5.10: the track is back (see TrackPen below) — the
+    // same #5C5C5C ring as v1.5.5. The v1.5.8 redesign stays:
+    // no border around the left card, no panel-edge black line
+    // (background painted with a 1px outset, ring inset 24px
+    // from the panel edge). Text is drawn with a centred
+    // StringFormat so % / GB / status are all centred on the
+    // gauge centre X.
     internal class GaugePanel : Panel
     {
         public double Percent = 0;
@@ -254,9 +270,17 @@ namespace MemBai
         private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
         private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
         private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
-        // v1.5.8: NO track pen any more — the track is gone
-        // for good (see the class comment). Nothing draws a
-        // ring except the coloured arc below.
+        // v1.5.10: THE TRACK IS BACK. The user asked for it back
+        // after v1.5.9: the same clear mid-grey track as v1.5.5
+        // (#5C5C5C, 92 vs the #252525 card = 55 levels, clearly
+        // grey not black), 13px, round caps, drawn as a closed
+        // ellipse so it has no seam. The v1.5.8 redesign stays:
+        // no border around the left card (BorderlessPanel) and
+        // no panel-edge black line (background painted with a
+        // 1px outset, ring inset 24px from the panel edge).
+        // Only the track itself returns.
+        private static readonly Pen TrackPen = new Pen(Color.FromArgb(0x5C, 0x5C, 0x5C), 13)
+            { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
         private static SolidBrush BrushFor(Color c)
         {
@@ -301,9 +325,11 @@ namespace MemBai
             int y = (Height - size) / 2;
             Rectangle ring = new Rectangle(x, y, size, size);
 
-            // v1.5.8: no track is drawn at all — only the
-            // coloured arc below. There is no ring to read
-            // as a black line, at any shade.
+            // v1.5.10: the track is back — a closed ellipse in
+            // clear mid-grey #5C5C5C, drawn BEFORE the glow and
+            // the arc so the coloured arc sits on top of it.
+            // Closed ellipse = no start/end, so no seam.
+            g.DrawEllipse(TrackPen, ring);
 
             Color c = Ui.ForPercent(Percent);
             float sweep = (float)(Percent * 3.6);
@@ -316,8 +342,8 @@ namespace MemBai
                 // v1.5.5: glow is 17px (was 19px) — the old glow
                 // was much wider than the 13px arc, so the arc
                 // looked fat beside the bare track.
-                // v1.5.8: no track at all, so the glow sits
-                // on the plain card background now.
+                // v1.5.10: the track is back, so the glow sits
+                // on the grey track now, same as v1.5.5.
                 using (Pen glow = new Pen(Color.FromArgb(50, c), 17))
                 {
                     glow.StartCap = LineCap.Round;

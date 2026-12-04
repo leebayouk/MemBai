@@ -1,4 +1,4 @@
-MemBai v1.5.9 (WinForms) — how to build and release
+MemBai v1.5.10 (WinForms) — how to build and release
 ==================================================
 
 The easy way: GitHub cloud build
@@ -30,20 +30,20 @@ Notes
 How to release a new version (so the auto-updater finds it)
 -----------------------------------------------------------
 1. Bump the version in ONE place each:
-   - Program.cs: AppVersion ("1.5.9") and AppVersionDisplay ("v1.5.9")
-   - MemBai.csproj: <Version>1.5.9</Version>
+   - Program.cs: AppVersion ("1.5.10") and AppVersionDisplay ("v1.5.10")
+   - MemBai.csproj: <Version>1.5.10</Version>
 2. Write what changed in release-notes.md (this text is what the
    app shows in its What's New window) and add the same entry to
    CHANGELOG.md.
 3. Commit and push to main. Wait for the build to go green.
 4. Push the version tag (this creates the release):
-       git tag v1.5.9
-       git push origin v1.5.9
+       git tag v1.5.10
+       git push origin v1.5.10
    Or create the tag through the GitHub API. The Release workflow
    (.github/workflows/release.yml) then builds the exe and creates
-   the GitHub Release named "MemBai v1.5.9 (WinForms)" with
+   the GitHub Release named "MemBai v1.5.10 (WinForms)" with
    MemBai.exe attached. The app's updater checks
    https://api.github.com/repos/leebayouk/MemBai/releases/latest
    for that release, so the asset MUST stay named MemBai.exe.
 5. To release by hand instead: in the Actions tab, run the
-   "Release MemBai" workflow and type the tag (e.g. v1.5.9).
+   "Release MemBai" workflow and type the tag (e.g. v1.5.10).

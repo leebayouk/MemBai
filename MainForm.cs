@@ -2581,13 +2581,16 @@ namespace MemBai
                 // Smaller font + tight outer padding make the
                 // whole menu shorter and narrower.
                 trayMenu.Renderer = new DarkTrayRenderer();
-                trayMenu.Font = new Font("Segoe UI", 8.5f);
+                // v1.5.10: smaller text (8pt, was 8.5pt) and
+                // tighter outer padding (1px, was 2px) — the
+                // whole menu is shorter and narrower.
+                trayMenu.Font = new Font("Segoe UI", 8f);
                 trayMenu.BackColor = Ui.Card;
                 trayMenu.ForeColor = Ui.Text;
-                trayMenu.Padding = new Padding(2, 2, 2, 2);
+                trayMenu.Padding = new Padding(1, 1, 1, 1);
                 trayMenu.ImageScalingSize = new Size(16, 16);
                 var showItem = new ToolStripMenuItem("Show MemBai");
-                showItem.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+                showItem.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
                 showItem.Click += (s, e) => { try { ShowFromTray(); } catch { } };
                 trayMenu.Items.Add(showItem);
 
@@ -2622,7 +2625,7 @@ namespace MemBai
                 // was missed. Clicking it opens the window and
                 // shows the update prompt at once.
                 updateAvailableItem = new ToolStripMenuItem("Update available");
-                updateAvailableItem.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+                updateAvailableItem.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
                 updateAvailableItem.Visible = false;
                 updateAvailableItem.Click += (s, e) =>
                 {
