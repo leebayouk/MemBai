@@ -16,6 +16,14 @@
     <LangVersion>7.3</LangVersion>
     <Win32Icon>Assets\MemBai.ico</Win32Icon>
   </PropertyGroup>
+  <!-- The green M icon, embedded as a managed resource too, so the
+       window and tray icons are the real MemBai icon even if the
+       Win32 icon embedding does not take effect on the build
+       machine. Loaded at runtime in Program.AppIcon. -->
+  <ItemGroup>
+    <Content Remove="Assets\MemBai.ico" />
+    <EmbeddedResource Include="Assets\MemBai.ico" LogicalName="MemBai.ico" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Reference assemblies for .NET Framework 4.8, so the SDK-style
          build works on the GitHub Windows runner without a full

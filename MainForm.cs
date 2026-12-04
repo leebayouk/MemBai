@@ -69,7 +69,7 @@ namespace MemBai
             try { DoubleBuffered = true; } catch { }
             MinimumSize = new Size(860, 540);
             StartPosition = FormStartPosition.Manual;
-            try { this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { this.Icon = Program.AppIcon ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             // Restore the saved window size and position.
             try

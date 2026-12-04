@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
@@ -14,6 +15,24 @@ namespace MemBai
     // failure to open leaves a readable log instead of dying silently).
     static class Program
     {
+        // The green M icon, loaded from the embedded resource
+        // (MemBai.ico). The window and the tray icon use this, so
+        // they show the real MemBai icon.
+        public static Icon AppIcon = LoadAppIcon();
+
+        private static Icon LoadAppIcon()
+        {
+            try
+            {
+                using (var s = typeof(Program).Assembly.GetManifestResourceStream("MemBai.ico"))
+                {
+                    if (s != null) return new Icon(s);
+                }
+            }
+            catch { }
+            return null;
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
