@@ -42,6 +42,10 @@ namespace MemBai
     // small. The UI says this plainly and offers "Restart as admin".
     // The freed number shown is always the real measured number
     // (Available RAM after minus before) — never a guess.
+    //
+    // v1.4.0: Light (working sets only, 1 pass) and Standard
+    // (working sets + file cache + modified, 1 pass) profiles
+    // join Super (everything, 2 passes) — see CleanProfile.
     public static class MemoryCleaner
     {
         // ---------- Current RAM numbers ----------
@@ -218,6 +222,41 @@ namespace MemBai
             public bool FileCache = true;
         }
 
+        // Clean profiles (v1.4.0): Light / Standard / Super.
+        //   Light    — working sets only, 1 pass. Fast, for when
+        //              you are in a hurry.
+        //   Standard — working sets + file cache + modified list,
+        //              1 pass. No standby purge.
+        //   Super    — everything, 2 passes. The full clean from
+        //              v1.0-v1.3, and the one that can free ~1 GB
+        //              as admin. In Super the checkboxes still
+        //              choose the steps; in Light/Standard the
+        //              profile decides and the boxes just show it.
+        public enum CleanProfile { Light, Standard, Super }
+
+        public static string ProfileDisplayName(CleanProfile p)
+        {
+            if (p == CleanProfile.Light) return "Light";
+            if (p == CleanProfile.Standard) return "Standard";
+            return "Super";
+        }
+
+        public static CleanProfile ParseProfile(string name)
+        {
+            if (string.Equals(name, "Light", StringComparison.OrdinalIgnoreCase)) return CleanProfile.Light;
+            if (string.Equals(name, "Standard", StringComparison.OrdinalIgnoreCase)) return CleanProfile.Standard;
+            return CleanProfile.Super;
+        }
+
+        // Button text for the profile: "Light Clean" / "Clean" /
+        // "Super Clean".
+        public static string ProfileButtonText(CleanProfile p)
+        {
+            if (p == CleanProfile.Light) return "Light Clean";
+            if (p == CleanProfile.Standard) return "Clean";
+            return "Super Clean";
+        }
+
         public class CleanResult
         {
             public long FreedBytes;
@@ -346,7 +385,7 @@ namespace MemBai
         // "standby list") so the UI can show what it is doing
         // instead of a frozen button. It is called from the clean
         // thread — the caller must marshal to the UI thread.
-        public static CleanResult Clean(CleanOptions opts, Action<int, string> onProgress)
+        public static CleanResult Clean(CleanOptions opts, CleanProfile profile, Action<int, int, string> onProgress)
         {
             if (opts == null) opts = new CleanOptions();
             var result = new CleanResult();
@@ -355,22 +394,39 @@ namespace MemBai
 
             EnableCleanPrivileges();
 
-            bool wantsStandbyWork = opts.Standby || opts.Modified;
+            // What this profile actually does. Super honours the
+            // checkboxes; Light/Standard are fixed by the profile.
+            int passes = profile == CleanProfile.Super ? 2 : 1;
+            bool doWs = true;
+            bool doCache = profile != CleanProfile.Light;
+            bool doModified = profile != CleanProfile.Light;
+            bool doStandby = profile == CleanProfile.Super;
+            if (profile == CleanProfile.Super)
+            {
+                doWs = opts.WorkingSets;
+                doCache = opts.FileCache;
+                doModified = opts.Modified;
+                doStandby = opts.Standby;
+            }
+
+            bool wantsStandbyWork = doStandby || doModified;
             if (wantsStandbyWork && !IsAdmin)
             {
-                result.Note = "Standby clean needs admin — right-click Run as administrator for Super Clean.";
+                result.Note = profile == CleanProfile.Super
+                    ? "Standby clean needs admin — right-click Run as administrator for Super Clean."
+                    : "The modified-list flush needs admin — right-click Run as administrator for the full clean.";
             }
             if (wantsStandbyWork && IsAdmin) result.StandbyAttempted = true;
 
             // Two passes: the first pass pushes pages out of working
             // sets into the modified/standby lists, the second pass
             // purges those lists — that is what frees the big chunk.
-            for (int pass = 1; pass <= 2; pass++)
+            for (int pass = 1; pass <= passes; pass++)
             {
                 // 1) Working sets.
-                if (opts.WorkingSets)
+                if (doWs)
                 {
-                    ReportProgress(onProgress, pass, "working sets");
+                    ReportProgress(onProgress, pass, passes, "working sets");
                     try
                     {
                         Process[] procs;
@@ -399,9 +455,9 @@ namespace MemBai
 
                 // 2) File system cache. Needs extra rights; a failure
                 // here is normal without admin and is not fatal.
-                if (opts.FileCache)
+                if (doCache)
                 {
-                    ReportProgress(onProgress, pass, "file cache");
+                    ReportProgress(onProgress, pass, passes, "file cache");
                     try
                     {
                         if (SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0))
@@ -417,9 +473,9 @@ namespace MemBai
                 // skipped and the result says so.
                 if (IsAdmin)
                 {
-                    if (opts.Modified)
+                    if (doModified)
                     {
-                        ReportProgress(onProgress, pass, "modified list");
+                        ReportProgress(onProgress, pass, passes, "modified list");
                         try
                         {
                             if (SendMemoryCommand(MemoryFlushModifiedList))
@@ -427,9 +483,9 @@ namespace MemBai
                         }
                         catch (Exception ex) { Program.LogStartup("Clean flush modified failed: " + ex.Message); }
                     }
-                    if (opts.Standby)
+                    if (doStandby)
                     {
-                        ReportProgress(onProgress, pass, "standby list");
+                        ReportProgress(onProgress, pass, passes, "standby list");
                         try
                         {
                             if (SendMemoryCommand(MemoryPurgeStandbyList))
@@ -454,7 +510,7 @@ namespace MemBai
             }
             catch { }
 
-            Program.LogStartup("Super Clean done. Freed=" + result.FreedBytes +
+            Program.LogStartup("Clean done. Profile=" + profile + " Freed=" + result.FreedBytes +
                 " WorkingSets=" + result.WorkingSetsEmptied +
                 " Cache=" + result.CacheCleared + " Modified=" + result.ModifiedFlushed +
                 " Standby=" + result.StandbyPurged + " LowPri=" + result.LowPriorityPurged +
@@ -462,9 +518,9 @@ namespace MemBai
             return result;
         }
 
-        private static void ReportProgress(Action<int, string> onProgress, int pass, string step)
+        private static void ReportProgress(Action<int, int, string> onProgress, int pass, int totalPasses, string step)
         {
-            try { if (onProgress != null) onProgress(pass, step); } catch { }
+            try { if (onProgress != null) onProgress(pass, totalPasses, step); } catch { }
         }
 
         private static bool SendMemoryCommand(uint command)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -356,5 +357,60 @@ namespace MemBai
                 g.DrawString(now, f, b, Width - padR - s.Width, Height - 15);
             }
         }
+    }
+
+    // Tray icon factory (v1.4.0): draws the tray icon at runtime
+    // as a coloured square with a bold white M, so the tray icon
+    // can change colour with RAM usage (green <75%, orange
+    // 75-85%, red >85% — the same thresholds as the gauge).
+    // The window/taskbar icon stays the normal green M; only the
+    // TRAY icon changes colour. Create() returns a fresh Icon
+    // each time — the caller must Dispose the old one first, or
+    // icon handles leak.
+    internal static class TrayIconFactory
+    {
+        public static Icon Create(Color statusColor)
+        {
+            Bitmap bmp = new Bitmap(32, 32);
+            try
+            {
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                    using (SolidBrush bg = new SolidBrush(statusColor))
+                    {
+                        g.FillRectangle(bg, 0, 0, 32, 32);
+                    }
+                    using (Font f = new Font("Segoe UI", 20, FontStyle.Bold))
+                    using (SolidBrush b = new SolidBrush(Color.White))
+                    using (StringFormat centre = new StringFormat())
+                    {
+                        centre.Alignment = StringAlignment.Center;
+                        centre.LineAlignment = StringAlignment.Center;
+                        g.DrawString("M", f, b, new RectangleF(0, 0, 32, 32), centre);
+                    }
+                }
+                IntPtr h = bmp.GetHicon();
+                try
+                {
+                    // Clone it, so the original handle can be
+                    // destroyed right away and the Icon owns its
+                    // own copy.
+                    return (Icon)Icon.FromHandle(h).Clone();
+                }
+                finally
+                {
+                    try { DestroyIcon(h); } catch { }
+                }
+            }
+            finally
+            {
+                try { bmp.Dispose(); } catch { }
+            }
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr hIcon);
     }
 }

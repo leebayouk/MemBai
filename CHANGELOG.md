@@ -3,10 +3,17 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.4.0 — WinForms
+
+- Clean Profiles are here! Pick Light (working sets only, fast), Standard (working sets + file cache + modified list) or Super (everything, two passes — the full clean that can free ~1 GB as admin). The Clean button, tray Clean Now and auto-clean all follow your profile, and the "includes" checkboxes show what each profile does.
+- The tray icon now changes colour with your RAM — green when RAM is fine, orange when it's high, red when it's very high. You can see how your PC is doing at a glance, without opening the app.
+- The main window is now smaller by default (800×600, minimum 780×580) — and the tiny gaming window from v1.3 is gone, the smaller main window replaces it.
+- Everything else from v1.3.0 is still here: Game Mode, themes, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.3.0 — WinForms
 
 - Game Mode is here! Turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game — it starts again when you are back on the desktop.
-- Mini Mode is here too! A tiny window that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu, to switch — Expand brings the full window back.
+- A tiny always-on-top gaming window arrived too! A small window that stayed on top of your game with just your RAM % and a Clean button. (Removed in v1.4.0 — the main window is now smaller by default instead.)
 - Closing the window now keeps MemBai running in the tray — right-click the tray icon and pick Exit to quit for real.
 - Everything else from v1.2.1 is still here: themes, dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 

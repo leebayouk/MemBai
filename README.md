@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.3.0:** 🎮 **Game Mode** and 🪟 **Mini Mode** — clean your RAM before you play, and keep a tiny RAM window on top of your game!
+> ✨ **New in v1.4.0:** 🧹 **Clean Profiles** and 🔴 **Tray icon that changes colour** — plus a smaller window!
 
 ---
 
@@ -23,32 +23,41 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 ## 🌟 Features
 
 - 🎮 **Game Mode** — turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game. Find it in the header or in the tray menu!
-- 🪟 **Mini Mode** — a tiny window (340×130) that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu. Expand brings the full window back!
+- 🧹 **Clean Profiles** — Light (working sets only, fast), Standard (working sets + file cache + modified list) or Super (everything, two passes). Pick one under the gauge — the Clean button, tray Clean Now and auto-clean all follow it!
+- 🔴 **Tray icon that changes colour** — green when RAM is fine 🟢, orange when it's high 🟠, red when it's very high 🔴. See how your PC is doing at a glance, without opening the app!
 - 🚪 **Close to tray** — closing the window (✕) keeps MemBai running in the tray, so auto-clean and Game Mode keep working. Right-click the tray icon and pick Exit to quit for real!
 - 🎯 **Big animated RAM gauge** — green when RAM is fine, orange when it's high, red when it's very high. You can tell how your PC is doing at a glance!
 - 📈 **Live 60-second graph** — your RAM usage over the last minute, updating every second.
 - 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard. (Look, no kill button — we just show you who's eating your RAM! 👀)
-- 🧹 **Super Clean button** — frees RAM in two full passes and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
+- 🧹 **Clean button** — frees RAM and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
 - 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set (70%, 80% or 90%), or when free RAM drops below 2 GB. Set it and forget it!
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
 - 🎨 **5 themes** — Green 💚, Purple 💜, Blue 💙, Red ❤️ and Gold 💛. Pick one from the swatches in the bottom bar — the whole window repaints instantly, no restart needed. Your pick is remembered!
 - 🔔 **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / Exit.
 - 🔄 **Automatic updates** — MemBai checks for new versions (once a day at most) and can update itself. After an update it shows a What's New window with what changed. ✨
 - 🌙 **Dark theme, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
-- 🪶 **Tiny and fast** — one small MemBai.exe, about 100 KB. No installer, no bloat, no ads.
+- 🪶 **Tiny and fast** — one small MemBai.exe, about 110 KB. No installer, no bloat, no ads.
 
 ---
 
-## 🧹 How does Super Clean work?
+## 🧹 How do the Clean Profiles work?
 
-Super Clean runs **two full passes**, in this order:
+Pick a profile under the gauge — each one cleans a little differently:
+
+| Profile | What it cleans | Passes | When to use it |
+| --- | --- | --- | --- |
+| 🍃 **Light** | Working sets only | 1 | A fast clean when you are in a hurry |
+| 🧽 **Standard** | Working sets + file cache + modified list | 1 | A normal clean, no standby purge |
+| 💪 **Super** | Everything — working sets, file cache, modified list, standby list, low-priority standby | 2 | The full deep clean, frees ~1 GB as admin |
+
+**Super** runs **two full passes**, in this order:
 
 1. 🧽 Empties the working set of every process.
 2. 🗑️ Clears the file system cache.
 3. 💨 Flushes the modified list, purges the standby list, and purges the low-priority standby list.
 4. 🔁 Then the whole pass runs **once more** — the second pass is what frees the big chunk!
 
-The freed amount is **measured** (free RAM after minus before), never guessed. Checkboxes choose what Super Clean includes: Working sets, Standby list, Modified list, File cache. All on by default. ✅
+The freed amount is **measured** (free RAM after minus before), never guessed. In Super, the checkboxes choose what it includes: Working sets, Standby list, Modified list, File cache. All on by default. In Light and Standard the profile decides, and the boxes just show it — the ones a profile does not do are greyed out. ✅
 
 ---
 
@@ -56,7 +65,7 @@ The freed amount is **measured** (free RAM after minus before), never guessed. C
 
 The standby purge is the part that frees around **1 GB** on a normal PC (the standby list is usually 1–3 GB), and it needs admin rights. 🔐
 
-Without admin, Super Clean still empties working sets and clears the file cache, but the freed amount will be small — and the window says so next to the button instead of claiming a full clean. Use **"Restart as administrator"** (or right-click MemBai.exe and choose "Run as administrator") for the full Super Clean. 💪
+Without admin, Super Clean still empties working sets and clears the file cache, but the freed amount will be small — and the window says so next to the button instead of claiming a full clean. Use **"Restart as administrator"** (or right-click MemBai.exe and choose "Run as administrator") for the full Super Clean. 💪 Light works without admin (it only empties working sets); Standard and Super need admin for the modified/standby steps.
 
 ---
 
@@ -70,21 +79,27 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 🎮 Usage
 
-- Click **Super Clean** 🧹 to free RAM now. The status line shows the progress ("Cleaning… Pass 1/2 — working sets…").
+- Pick a **Clean Profile** 🧹 (Light / Standard / Super) under the gauge, then click **Clean** to free RAM now. The status line shows the progress ("Cleaning… Super — Pass 1/2 — working sets…").
 - Turn on **Game Mode** 🎮 before you play — it cleans once, then pauses auto-clean while your game is fullscreen.
-- Tap the **Mini** button ▭ in the header (or **Ctrl+M**) to switch to Mini Mode — a tiny window that stays on top of your game. **Esc** in Mini goes back to the full window.
 - Turn on **Auto-clean** 🤖 and pick the limit (70%, 80% or 90%) to let it clean by itself.
 - Pick a **theme** 🎨 from the swatches in the bottom bar — Green, Purple, Blue, Red or Gold!
-- **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it.
+- **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it. The tray icon changes colour with your RAM — green 🟢, orange 🟠, red 🔴!
 - **Start with Windows** 🚀 starts MemBai quietly in the tray at login.
 - **Esc** minimises to the tray, **Ctrl+Q** quits. Closing the window (✕) keeps MemBai in the tray — right-click the tray icon and pick Exit to quit for real. ⌨️
 
 ---
 
+## 🆕 What's New in v1.4.0
+
+- 🧹 **Clean Profiles are here!** Pick Light (working sets only, fast), Standard (working sets + file cache + modified list) or Super (everything, two passes — the full clean that can free ~1 GB as admin). The Clean button follows your profile.
+- 🔴 **The tray icon now changes colour with your RAM** — green when RAM is fine, orange when it's high, red when it's very high. See it at a glance, without opening the app!
+- 🪟 **The main window is now smaller by default (800×600)** — and the tiny gaming window from v1.3 is gone, the smaller main window replaces it.
+- ✨ Everything else from v1.3.0 is still here: Game Mode, themes, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## 🆕 What's New in v1.3.0
 
 - 🎮 **Game Mode is here!** Turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game — it starts again when you are back on the desktop. Find it in the header, or in the tray menu.
-- 🪟 **Mini Mode is here too!** A tiny window that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu, to switch — Expand brings the full window back. (Ctrl+M switches too, Esc in Mini goes back to full.)
+- 🪟 **A tiny gaming window arrived too!** A small window that stayed on top of your game with just your RAM % and a Clean button. (Removed in v1.4.0 — the main window is now smaller by default instead.)
 - 🚪 **Closing the window now keeps MemBai running in the tray** — right-click the tray icon and pick Exit to quit for real.
 - ✨ Everything else from v1.2.1 is still here: themes, dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
@@ -119,7 +134,8 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
-- **v1.3.0** — Game Mode (clean once, pause auto-clean while a game is fullscreen), Mini Mode (tiny always-on-top window), see [CHANGELOG.md](CHANGELOG.md).
+- **v1.4.0** — Clean Profiles (Light / Standard / Super), tray icon that changes colour, smaller window by default. See [CHANGELOG.md](CHANGELOG.md).
+- **v1.3.0** — Game Mode (clean once, pause auto-clean while a game is fullscreen), a tiny always-on-top gaming window (removed in v1.4.0), see [CHANGELOG.md](CHANGELOG.md).
 - **v1.2.1** — Themes (Green, Purple, Blue, Red, Gold), friendlier README, updater test release. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.2** — Dark title bar, app icon fixed, automatic updates + What's New, top memory hogs, clean history, Super Clean progress, auto-clean on low free RAM, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.1** — Square corners, top cards no longer cut off, graph draws from the first sample, code audit fixes.

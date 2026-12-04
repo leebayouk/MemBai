@@ -97,6 +97,21 @@ namespace MemBai
             set { Set("Theme", value); }
         }
 
+        // Clean profile (v1.4.0): Light / Standard / Super.
+        // Unknown saved values fall back to Super (the full
+        // clean, and the behaviour of v1.0-v1.3).
+        public static string CleanProfile
+        {
+            get
+            {
+                string p = Convert.ToString(Get("CleanProfile", "Super"));
+                if (string.Equals(p, "Light", StringComparison.OrdinalIgnoreCase)) return "Light";
+                if (string.Equals(p, "Standard", StringComparison.OrdinalIgnoreCase)) return "Standard";
+                return "Super";
+            }
+            set { Set("CleanProfile", value); }
+        }
+
         // Super Clean options — all on by default.
         public static bool CleanWorkingSets
         {
@@ -233,18 +248,18 @@ namespace MemBai
 
         public static int WinW
         {
-            get { int v = 880; try { v = Convert.ToInt32(Get("WinW", 880)); } catch { } return v < 860 ? 860 : v; }
+            get { int v = 800; try { v = Convert.ToInt32(Get("WinW", 800)); } catch { } return v < 780 ? 780 : v; }
             set { Set("WinW", value); }
         }
 
         public static int WinH
         {
-            // AUDIT FIX (v1.2): the old minimum was 600, but the
-            // form's MinimumSize is 670 — a saved 635px height from
-            // an older version opened a window shorter than its own
-            // minimum. Clamp to 670 so a saved size always migrates
-            // cleanly to the current minimum.
-            get { int v = 680; try { v = Convert.ToInt32(Get("WinH", 680)); } catch { } return v < 670 ? 670 : v; }
+            // v1.4.0: the window is smaller now (default 800x600,
+            // minimum 780x580). A saved 880x680 size from v1.3
+            // still opens fine — it is just bigger than the new
+            // default. Clamp to 580 so a saved size always
+            // migrates cleanly to the current minimum.
+            get { int v = 600; try { v = Convert.ToInt32(Get("WinH", 600)); } catch { } return v < 580 ? 580 : v; }
             set { Set("WinH", value); }
         }
 

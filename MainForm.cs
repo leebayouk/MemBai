@@ -13,26 +13,23 @@ namespace MemBai
     // Used / Free / Standby / Cached cards, a live 60-second
     // graph, top memory hogs and a Super Clean button.
     //
-    // v1.3.0 changes (both picked from the suggestions):
-    //   - GAME MODE: a toggle pill in the header (+ tray menu).
-    //     Turning it on runs Super Clean once, shows a green GAME
-    //     MODE pill in the header, and pauses auto-clean while a
-    //     fullscreen app (a game) is in the foreground — detected
-    //     every 2s with GetForegroundWindow + GetWindowRect.
-    //     Manual Super Clean always works. Turning it off resumes
-    //     auto-clean straight away.
-    //   - MINI MODE: a tiny 340x130 always-on-top window with just
-    //     the RAM %, GB, a Clean button and Expand / tray buttons.
-    //     "Mini" button in the header, "Mini Mode" in the tray
-    //     menu, Ctrl+M, Esc in Mini goes back to full. Mini is a
-    //     second view of the same MainForm — one engine, one set
-    //     of timers, shared theme and Game Mode state.
-    //   - CLOSE TO TRAY: the close button / Alt+F4 hides MemBai
-    //     to the tray instead of quitting (timers and auto-clean
-    //     keep running). Real quit is tray Exit, Ctrl+Q, or the
-    //     updater / Restart-as-admin flows — those set the
-    //     realExit flag before Close(), or the update would never
-    //     happen (update.bat waits for MemBai.exe to exit).
+    // v1.4.0 changes:
+    //   - CLEAN PROFILES: Light / Standard / Super. Light is
+    //     working sets only (1 pass, fast), Standard adds the
+    //     file cache and modified list (1 pass), Super is the
+    //     full two-pass clean from v1.0-v1.3. The Clean button,
+    //     the tray "Clean Now" item and auto-clean all follow
+    //     the selected profile, and the "includes" checkboxes
+    //     show (and grey out) what each profile does.
+    //   - TRAY ICON COLOUR: the tray icon changes with RAM
+    //     usage — green <75%, orange 75-85%, red >85%, the same
+    //     thresholds as the gauge. The window/taskbar icon stays
+    //     the green M; only the tray icon changes colour.
+    //   - SMALLER WINDOW: the default size is now 800x600
+    //     (minimum 780x580) instead of 880x680. The tiny
+    //     always-on-top gaming window from v1.3 is REMOVED —
+    //     the smaller main window replaces it. No more second
+    //     window, header button, tray item or Ctrl+M for it.
     //
     // v1.2.1 changes:
     //   - THEMES: same 5 themes as the GamesBai Launcher — Green,
@@ -69,8 +66,9 @@ namespace MemBai
     // gauge background filled, privilege check, handle leak fix,
     // off-screen window guard.
     //
-    // The Clean button runs Super Clean: two passes over working
-    // sets, file cache, modified list and standby list. The standby
+    // The Clean button runs the selected Clean Profile: Light
+    // (working sets, 1 pass), Standard (+ file cache and modified
+    // list, 1 pass) or Super (everything, 2 passes). The standby
     // purge is what frees ~1 GB, and it needs admin — when the app
     // is not admin the window says so plainly next to the button and
     // offers "Restart as administrator". The freed number shown is
@@ -93,9 +91,11 @@ namespace MemBai
         // is intercepted in FormClosing and hides to the tray.
         private bool realExit = false;
         private bool fullscreenNow = false;
+        private MemoryCleaner.CleanProfile currentProfile = MemoryCleaner.CleanProfile.Super;
+        private bool applyingProfile = false;
+        private Icon trayStatusIcon = null;
+        private int lastTrayStatus = -1;
         private Timer fullscreenTimer;
-        private MiniForm miniForm = null;
-        private bool miniPlaced = false;
 
         private MemoryCleaner.MemoryStats latestStats = null;
         private List<double> history = new List<double>();
@@ -127,7 +127,6 @@ namespace MemBai
         private Button[] themeSwatches = new Button[5];
         private LinkLabel lnkWhatsNew;
         private Button btnMin;
-        private Button btnMini;
         private Button btnGameMode;
         private Button btnMax;
         private Button btnClose;
@@ -139,6 +138,8 @@ namespace MemBai
         private Label lblFreed;
         private Label lblLastCleaned;
         private Label lblAdmin;
+        private Label lblOpt;
+        private Button[] profileButtons = new Button[3];
         private Label lblGraph;
         private Label lblUsed;
         private Label lblFree;
@@ -218,7 +219,7 @@ namespace MemBai
             FormBorderStyle = FormBorderStyle.None;
             KeyPreview = true;
             try { DoubleBuffered = true; } catch { }
-            MinimumSize = new Size(860, 670);
+            MinimumSize = new Size(780, 580);
             StartPosition = FormStartPosition.Manual;
             try { this.Icon = Program.AppIcon ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -244,11 +245,11 @@ namespace MemBai
                 }
                 else
                 {
-                    Size = new Size(880, 680);
+                    Size = new Size(800, 600);
                     StartPosition = FormStartPosition.CenterScreen;
                 }
             }
-            catch { Size = new Size(880, 680); StartPosition = FormStartPosition.CenterScreen; }
+            catch { Size = new Size(800, 600); StartPosition = FormStartPosition.CenterScreen; }
 
             BuildUI();
             ApplyAdminState();
@@ -317,8 +318,8 @@ namespace MemBai
                     mmi.ptMaxPosition.Y = wa.Top;
                     mmi.ptMaxSize.X = wa.Width;
                     mmi.ptMaxSize.Y = wa.Height;
-                    mmi.ptMinTrackSize.X = 860;
-                    mmi.ptMinTrackSize.Y = 670;
+                    mmi.ptMinTrackSize.X = 780;
+                    mmi.ptMinTrackSize.Y = 580;
                     Marshal.StructureToPtr(mmi, m.LParam, true);
                 }
                 catch { }
@@ -560,12 +561,6 @@ namespace MemBai
             btnClose.FlatAppearance.MouseDownBackColor = Theme.Red;
             btnClose.Click += (s, e) => { try { Close(); } catch { } };
             header.Controls.Add(btnClose);
-
-            // Mini Mode button: a 4th square title button (▭) that
-            // switches to the tiny always-on-top Mini window.
-            btnMini = MakeTitleButton("▭", "Mini Mode (Ctrl+M)");
-            btnMini.Click += (s, e) => { try { ShowMiniMode(); } catch { } };
-            header.Controls.Add(btnMini);
 
             // Game Mode toggle pill in the header: when ON it is a
             // solid green "GAME MODE" pill; when OFF it is a quiet
@@ -813,6 +808,30 @@ namespace MemBai
             btnClean.Click += (s, e) => { DoClean(false); };
             leftCard.Controls.Add(btnClean);
 
+            // ---- Clean Profiles (v1.4.0): Light / Standard / Super ----
+            // Three square toggle buttons under the gauge. The
+            // profile decides what a clean does (see ApplyProfile
+            // and MemoryCleaner.Clean) — Super is the full clean
+            // from v1.0-v1.3 and stays the default.
+            string[] profileNames = new string[] { "Light", "Standard", "Super" };
+            for (int i = 0; i < profileNames.Length; i++)
+            {
+                string pn = profileNames[i];
+                var pb = new Button();
+                pb.Text = pn;
+                pb.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+                pb.ForeColor = Theme.Text;
+                pb.BackColor = Theme.Card2;
+                pb.FlatStyle = FlatStyle.Flat;
+                pb.FlatAppearance.BorderSize = 0;
+                pb.Cursor = Cursors.Hand;
+                pb.Tag = pn;
+                if (tip != null) tip.SetToolTip(pb, pn + " clean — " + (pn == "Light" ? "working sets only, fast" : pn == "Standard" ? "working sets + file cache + modified list" : "everything, two passes"));
+                pb.Click += (s, e) => { try { ApplyProfile((string)((Button)s).Tag); } catch { } };
+                leftCard.Controls.Add(pb);
+                profileButtons[i] = pb;
+            }
+
             lblFreed = new Label();
             lblFreed.Name = "lblFreed";
             lblFreed.Text = "Freed —";
@@ -872,8 +891,8 @@ namespace MemBai
             leftCard.Controls.Add(optionsCard);
             optionsCard.MouseDown += Surface_MouseDown;
 
-            var lblOpt = new Label();
-            lblOpt.Text = "SUPER CLEAN INCLUDES:";
+            lblOpt = new Label();
+            lblOpt.Text = "CLEAN INCLUDES:";
             lblOpt.Font = new Font("Segoe UI", 9, FontStyle.Bold);
             lblOpt.ForeColor = Theme.Text;
             lblOpt.AutoSize = true;
@@ -881,13 +900,13 @@ namespace MemBai
             optionsCard.Controls.Add(lblOpt);
 
             chkWs = MakeOptionCheck(optionsCard, "Working sets", 12, 30);
-            chkWs.CheckedChanged += (s, e) => { try { Settings.CleanWorkingSets = chkWs.Checked; } catch { } };
+            chkWs.CheckedChanged += (s, e) => { if (applyingProfile) return; try { Settings.CleanWorkingSets = chkWs.Checked; } catch { } };
             chkStandby = MakeOptionCheck(optionsCard, "Standby list", 150, 30);
-            chkStandby.CheckedChanged += (s, e) => { try { Settings.CleanStandby = chkStandby.Checked; } catch { } };
+            chkStandby.CheckedChanged += (s, e) => { if (applyingProfile) return; try { Settings.CleanStandby = chkStandby.Checked; } catch { } };
             chkModified = MakeOptionCheck(optionsCard, "Modified list", 12, 54);
-            chkModified.CheckedChanged += (s, e) => { try { Settings.CleanModified = chkModified.Checked; } catch { } };
+            chkModified.CheckedChanged += (s, e) => { if (applyingProfile) return; try { Settings.CleanModified = chkModified.Checked; } catch { } };
             chkCache = MakeOptionCheck(optionsCard, "File cache", 150, 54);
-            chkCache.CheckedChanged += (s, e) => { try { Settings.CleanFileCache = chkCache.Checked; } catch { } };
+            chkCache.CheckedChanged += (s, e) => { if (applyingProfile) return; try { Settings.CleanFileCache = chkCache.Checked; } catch { } };
 
             BuildTray();
             LayoutAll();
@@ -953,16 +972,18 @@ namespace MemBai
 
         // ---- Layout: every bound computed from ClientSize ----
         //
-        // Default form 880x680 (borderless, so ClientSize == Size):
-        //   header 0..56, bottom 616..680, main 56..616 (560 high)
-        //   leftCard  (12,12,300,536)   rightPanel (324,12,544,536)
+        // Default form 800x600 (borderless, so ClientSize == Size):
+        //   header 0..56, bottom 536..600, main 56..536 (480 high)
+        //   leftCard  (12,12,300,456)   rightPanel (324,12,464,456)
         //   stat cards 64 high, two rows at Y=0 and Y=72 (136 total)
-        //   graphCard Y=148..338 (190 high), hogsCard Y=350..536
-        //   left column: gauge 28..198, button 206..250, freed
-        //   252..286, last-cleaned 288, admin note 310..344, admin
-        //   button 346..376, options card bottom-anchored at Height-94.
-        // MinimumSize (860,670) keeps the left column stack from
-        // ever overlapping: it needs leftCard >= 478 high.
+        //   graphCard Y=148..298 (150 high, taller on tall
+        //   windows), hogsCard takes the rest (146 high at 600).
+        //   left column: gauge 28..176, profile row 184..210,
+        //   button 218..262, freed 266, last-cleaned 300, admin
+        //   note 318..352, admin button 352..382, options card
+        //   bottom-anchored at Height-94. MinimumSize (780,580)
+        //   keeps the stack from ever overlapping: the gauge
+        //   shrinks (down to ~100px) before anything can clash.
         private void LayoutAll()
         {
             if (header == null || main == null) return;
@@ -974,21 +995,20 @@ namespace MemBai
             bottom.Bounds = new Rectangle(0, ch - 64, cw, 64);
             main.Bounds = new Rectangle(0, 56, cw, ch - 120);
 
-            // Header right cluster (310px): Game Mode pill 118px
-            // + Mini / minimise / maximise / close, 46px each.
-            // At the 860px minimum width the version + "What's new"
-            // link still have ~400px clear of the title/subtitle.
+            // Header right cluster (268px): Game Mode pill 118px
+            // + minimise / maximise / close, 46px each.
+            // At the 780px minimum width the version + "What's new"
+            // link still have ~300px clear of the title/subtitle.
             btnClose.Bounds = new Rectangle(cw - 46, 0, 46, 56);
             btnMax.Bounds = new Rectangle(cw - 92, 0, 46, 56);
             btnMin.Bounds = new Rectangle(cw - 138, 0, 46, 56);
-            btnMini.Bounds = new Rectangle(cw - 184, 0, 46, 56);
-            btnGameMode.Bounds = new Rectangle(cw - 310, 13, 118, 30);
+            btnGameMode.Bounds = new Rectangle(cw - 268, 13, 118, 30);
             // Version label + "What's new" link, right-aligned just
             // left of the Game Mode pill, on the same baseline.
             int linkW = lnkWhatsNew.PreferredWidth;
-            lnkWhatsNew.Location = new Point(cw - 310 - 12 - linkW, 18);
+            lnkWhatsNew.Location = new Point(cw - 268 - 12 - linkW, 18);
             int verW = lblVer.PreferredWidth;
-            lblVer.Location = new Point(cw - 310 - 12 - linkW - 10 - verW, 18);
+            lblVer.Location = new Point(cw - 268 - 12 - linkW - 10 - verW, 18);
 
             leftCard.Bounds = new Rectangle(12, 12, 300, main.Height - 24);
             rightPanel.Bounds = new Rectangle(324, 12, cw - 336, main.Height - 24);
@@ -1000,13 +1020,16 @@ namespace MemBai
             cardStandby.Bounds = new Rectangle(0, 72, half, 64);
             cardCached.Bounds = new Rectangle(half + 12, 72, half, 64);
 
-            // Graph takes a fixed 190px; the hogs card takes the
-            // rest (at least 100px). On short windows the hogs list
-            // shows fewer rows instead of overflowing (LayoutHogs).
-            int hogsH = Math.Min(186, rightPanel.Height - 350);
-            if (hogsH < 100) hogsH = 100;
-            int graphH = rightPanel.Height - 148 - 12 - hogsH;
-            if (graphH < 120) { graphH = 120; hogsH = rightPanel.Height - 148 - 12 - graphH; }
+            // Graph is 150px tall; the hogs card takes the rest.
+            // On a tall window the hogs card stays at 186px and
+            // the extra room goes to the graph (as in v1.3) — so
+            // the right column always fills its panel.
+            // On short windows the hogs list shows fewer rows
+            // instead of overflowing (LayoutHogs).
+            int graphH = 150;
+            int hogsH = rightPanel.Height - 148 - 12 - graphH;
+            if (hogsH > 186) { graphH += hogsH - 186; hogsH = 186; }
+            if (hogsH < 100) { hogsH = 100; graphH = rightPanel.Height - 148 - 12 - hogsH; }
             graphCard.Bounds = new Rectangle(0, 148, rw, graphH);
             hogsCard.Bounds = new Rectangle(0, 148 + graphH + 12, rw, hogsH);
             // Live % top-right of the graph card, same baseline as
@@ -1050,28 +1073,64 @@ namespace MemBai
             int w = leftCard.Width;
             int h = leftCard.Height;
             int cx = w / 2;
-            // The left column stack needs 478px at full size
-            // (gauge 170 + button + labels + admin button +
-            // options card). On a shorter window, shrink the gauge
-            // (down to 110px) and shift everything below it up by
-            // the same amount, so the options card — anchored to
-            // the card's bottom — can never overlap the admin
-            // button or run past the card's bottom edge.
+            // The left column stack, laid out top-down from Y=10:
+            // title, gauge, profile row (26px), Clean button
+            // (44px), "Freed" line, "Not cleaned yet", admin note,
+            // admin button, then the options card anchored to the
+            // bottom (top = Height - 94). The gauge shrinks as the
+            // window gets shorter (170px at full size), and if the
+            // stack would still run into the options card, the
+            // gauge shrinks a little more (down to 100px) — so
+            // nothing can ever overlap at the small 800x600
+            // default size or the 780x580 minimum.
             int shrink = 0;
             if (h < 478) shrink = Math.Min(60, 478 - h);
             int gaugeSize = 170 - shrink;
+            int gaugeTop = 28;
+            int profileTop, btnTop, freedTop, lastTop, adminTop, adminBtnTop;
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                profileTop = gaugeTop + gaugeSize + 8;
+                btnTop = profileTop + 26 + 8;
+                freedTop = btnTop + 44 + 4;
+                lastTop = freedTop + 34;
+                adminTop = lastTop + 18;
+                adminBtnTop = adminTop + 34;
+                if (adminBtnTop + 30 <= h - 94 - 6) break;
+                int over = (adminBtnTop + 30) - (h - 94 - 6);
+                if (gaugeSize <= 100) break;
+                gaugeSize = Math.Max(100, gaugeSize - over);
+            }
+            profileTop = gaugeTop + gaugeSize + 8;
+            btnTop = profileTop + 26 + 8;
+            freedTop = btnTop + 44 + 4;
+            lastTop = freedTop + 34;
+            adminTop = lastTop + 18;
+            adminBtnTop = adminTop + 34;
             foreach (Control c in leftCard.Controls)
             {
                 if (c.Name == "lblGaugeTitle") { c.Location = new Point(0, 10); c.Size = new Size(w, 16); }
-                else if (c.Name == "lblFreed") { c.Location = new Point(0, 252 - shrink); c.Size = new Size(w, 34); }
-                else if (c.Name == "lblLastCleaned") { c.Location = new Point(0, 288 - shrink); c.Size = new Size(w, 16); }
-                else if (c.Name == "lblAdmin") { c.Location = new Point(16, 310 - shrink); c.Size = new Size(w - 32, 34); }
+                else if (c.Name == "lblFreed") { c.Location = new Point(0, freedTop); c.Size = new Size(w, 34); }
+                else if (c.Name == "lblLastCleaned") { c.Location = new Point(0, lastTop); c.Size = new Size(w, 16); }
+                else if (c.Name == "lblAdmin") { c.Location = new Point(16, adminTop); c.Size = new Size(w - 32, 34); }
             }
-            gauge.Location = new Point(cx - gaugeSize / 2, 28);
+            gauge.Location = new Point(cx - gaugeSize / 2, gaugeTop);
             gauge.Size = new Size(gaugeSize, gaugeSize);
-            btnClean.Location = new Point(20, 206 - shrink);
+            // Profile row: three square toggle buttons.
+            if (profileButtons != null)
+            {
+                int avail = w - 40;
+                int each = (avail - 12) / 3;
+                for (int i = 0; i < profileButtons.Length; i++)
+                {
+                    if (profileButtons[i] == null) continue;
+                    profileButtons[i].Location = new Point(20 + i * (each + 6), profileTop);
+                    profileButtons[i].Size = new Size(each, 26);
+                }
+            }
+            btnClean.Location = new Point(20, btnTop);
             btnClean.Size = new Size(w - 40, 44);
-            btnAdmin.Location = new Point(20, 346 - shrink);
+            btnAdmin.Location = new Point(20, adminBtnTop);
             btnAdmin.Size = new Size(w - 40, 30);
             optionsCard.Location = new Point(12, h - 94);
             optionsCard.Size = new Size(w - 24, 82);
@@ -1175,8 +1234,91 @@ namespace MemBai
                 try { if (graph != null) graph.Invalidate(); } catch { }
                 try { if (gauge != null) gauge.Invalidate(); } catch { }
                 try { if (header != null) header.Invalidate(); } catch { }
-                try { if (miniForm != null && !miniForm.IsDisposed) miniForm.ApplyTheme(); } catch { }
                 try { Invalidate(); } catch { }
+            }
+            catch { }
+        }
+
+        // ---- Clean Profiles (v1.4.0) ----
+        //
+        // The profile decides what a clean does. The button, the
+        // tray "Clean Now" item and auto-clean all follow it.
+        // Light = working sets only, Standard = + file cache and
+        // modified list, Super = everything (the full clean from
+        // v1.0-v1.3, and the only one with the checkboxes active).
+        // Steps a profile does not do are unchecked AND disabled
+        // in the "includes" box, so the boxes can never
+        // contradict the profile. applyingProfile stops the
+        // checkbox handlers from saving those forced values over
+        // the user's Super choices in the Registry.
+        private void ApplyProfile(string name)
+        {
+            try
+            {
+                MemoryCleaner.CleanProfile p = MemoryCleaner.ParseProfile(name);
+                currentProfile = p;
+                Settings.CleanProfile = MemoryCleaner.ProfileDisplayName(p);
+                applyingProfile = true;
+                try
+                {
+                    if (profileButtons != null)
+                    {
+                        for (int i = 0; i < profileButtons.Length; i++)
+                        {
+                            if (profileButtons[i] == null) continue;
+                            bool sel = string.Equals((string)profileButtons[i].Tag, MemoryCleaner.ProfileDisplayName(p), StringComparison.OrdinalIgnoreCase);
+                            profileButtons[i].BackColor = sel ? Theme.Accent : Theme.Card2;
+                            profileButtons[i].ForeColor = sel ? Theme.AccentText : Theme.Text;
+                        }
+                    }
+                    if (btnClean != null) btnClean.Text = MemoryCleaner.ProfileButtonText(p);
+                    if (cleanMenuItem != null) cleanMenuItem.Text = "Clean Now (" + MemoryCleaner.ProfileDisplayName(p) + ")";
+                    if (p == MemoryCleaner.CleanProfile.Light)
+                    {
+                        if (chkWs != null) { chkWs.Checked = true; chkWs.Enabled = false; }
+                        if (chkStandby != null) { chkStandby.Checked = false; chkStandby.Enabled = false; }
+                        if (chkModified != null) { chkModified.Checked = false; chkModified.Enabled = false; }
+                        if (chkCache != null) { chkCache.Checked = false; chkCache.Enabled = false; }
+                    }
+                    else if (p == MemoryCleaner.CleanProfile.Standard)
+                    {
+                        if (chkWs != null) { chkWs.Checked = true; chkWs.Enabled = false; }
+                        if (chkStandby != null) { chkStandby.Checked = false; chkStandby.Enabled = false; }
+                        if (chkModified != null) { chkModified.Checked = true; chkModified.Enabled = false; }
+                        if (chkCache != null) { chkCache.Checked = true; chkCache.Enabled = false; }
+                    }
+                    else
+                    {
+                        if (chkWs != null) { chkWs.Enabled = true; chkWs.Checked = Settings.CleanWorkingSets; }
+                        if (chkStandby != null) { chkStandby.Enabled = true; chkStandby.Checked = Settings.CleanStandby; }
+                        if (chkModified != null) { chkModified.Enabled = true; chkModified.Checked = Settings.CleanModified; }
+                        if (chkCache != null) { chkCache.Enabled = true; chkCache.Checked = Settings.CleanFileCache; }
+                    }
+                }
+                finally { applyingProfile = false; }
+                if (lblOpt != null) lblOpt.Text = MemoryCleaner.ProfileDisplayName(p).ToUpper() + " CLEAN INCLUDES:";
+            }
+            catch { applyingProfile = false; }
+        }
+
+        // Tray icon colour (v1.4.0): the tray icon changes with
+        // RAM usage — green <75%, orange 75-85%, red >85%, the
+        // same thresholds as the gauge. Only replaced when the
+        // status band changes, so the tray never flickers, and
+        // the old icon is disposed first so no icon handles
+        // leak. The window/taskbar icon stays the green M.
+        private void UpdateTrayIcon(double pct)
+        {
+            try
+            {
+                if (trayIcon == null) return;
+                int band = pct > 85 ? 2 : pct > 75 ? 1 : 0;
+                if (band == lastTrayStatus) return;
+                lastTrayStatus = band;
+                Icon old = trayStatusIcon;
+                trayStatusIcon = TrayIconFactory.Create(Theme.ForPercent(pct));
+                if (trayStatusIcon != null) trayIcon.Icon = trayStatusIcon;
+                try { if (old != null) old.Dispose(); } catch { }
             }
             catch { }
         }
@@ -1275,7 +1417,6 @@ namespace MemBai
                 IntPtr h = GetForegroundWindow();
                 if (h == IntPtr.Zero) return false;
                 if (h == Handle) return false;
-                if (miniForm != null && h == miniForm.Handle) return false;
                 RECT r;
                 if (!GetWindowRect(h, out r)) return false;
                 if (r.Right - r.Left <= 0 || r.Bottom - r.Top <= 0) return false;
@@ -1287,68 +1428,6 @@ namespace MemBai
                        r.Right >= screen.Right - tol && r.Bottom >= screen.Bottom - tol;
             }
             catch { return false; }
-        }
-
-        // ---- Mini Mode (v1.3.0) ----
-        //
-        // Mini is a second VIEW of this same form — one engine, one
-        // set of timers, shared theme and Game Mode state. It is
-        // never the startup mode: the app always opens full.
-
-        public void RequestClean()
-        {
-            try { DoClean(false); } catch { }
-        }
-
-        public void ShowMiniMode()
-        {
-            try
-            {
-                if (miniForm == null || miniForm.IsDisposed)
-                {
-                    miniForm = new MiniForm(this);
-                    miniForm.ApplyTheme();
-                    miniPlaced = false;
-                }
-                // First time: bottom-right of the working area.
-                // After that it stays where the user dragged it.
-                if (!miniPlaced)
-                {
-                    try
-                    {
-                        Rectangle wa = Screen.FromControl(this).WorkingArea;
-                        miniForm.Location = new Point(wa.Right - miniForm.Width - 16, wa.Bottom - miniForm.Height - 16);
-                        miniPlaced = true;
-                    }
-                    catch { miniForm.StartPosition = FormStartPosition.CenterScreen; }
-                }
-                Hide();
-                ShowInTaskbar = false;
-                miniForm.Show();
-                miniForm.BringToFront();
-                miniForm.Activate();
-                try { RefreshStats(); } catch { }
-            }
-            catch { }
-        }
-
-        public void ShowFullMode()
-        {
-            try
-            {
-                if (miniForm != null && miniForm.Visible) miniForm.Hide();
-                Show();
-                ShowInTaskbar = true;
-                WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
-                Activate();
-                BringToFront();
-            }
-            catch { }
-        }
-
-        public void HideToTrayFromMini()
-        {
-            try { HideToTray(); } catch { }
         }
 
         private void UpdateTotalsLabel()
@@ -1385,6 +1464,7 @@ namespace MemBai
             try { chkStandby.Checked = Settings.CleanStandby; } catch { }
             try { chkModified.Checked = Settings.CleanModified; } catch { }
             try { chkCache.Checked = Settings.CleanFileCache; } catch { }
+            try { ApplyProfile(Settings.CleanProfile); } catch { }
             try
             {
                 if (!string.IsNullOrEmpty(Settings.LastCleaned))
@@ -1489,13 +1569,6 @@ namespace MemBai
             catch { }
 
             gauge.GbText = MemoryCleaner.FormatGB(stats.UsedBytes) + " / " + MemoryCleaner.FormatGB(stats.TotalBytes);
-            // Mini Mode shows the same numbers: push them to it.
-            try
-            {
-                if (miniForm != null && miniForm.Visible)
-                    miniForm.UpdateStats((int)Math.Round(stats.UsedPercent), gauge.GbText, gameModeOn);
-            }
-            catch { }
             if (Math.Abs(displayedPct - targetPct) < 0.1)
             {
                 displayedPct = targetPct;
@@ -1532,6 +1605,9 @@ namespace MemBai
                 }
                 catch { }
             }
+            // Tray icon colour follows the same % (green / orange
+            // / red) — updated here, once a second at most.
+            try { UpdateTrayIcon(stats.UsedPercent); } catch { }
         }
 
         private void SetStatValue(Label valueLabel, Label unitLabel, long bytes)
@@ -1649,11 +1725,11 @@ namespace MemBai
         {
             if (cleaning) return;
             cleaning = true;
+            MemoryCleaner.CleanProfile prof = currentProfile;
             try { btnClean.Enabled = false; } catch { }
-            try { if (miniForm != null) miniForm.SetCleaning(true); } catch { }
             try { if (cleanMenuItem != null) cleanMenuItem.Enabled = false; } catch { }
             try { btnClean.Text = "Cleaning…"; } catch { }
-            try { lblStatus.Text = "Super Clean running…"; } catch { }
+            try { lblStatus.Text = MemoryCleaner.ProfileDisplayName(prof) + " Clean running…"; } catch { }
 
             var opts = new MemoryCleaner.CleanOptions();
             try
@@ -1668,14 +1744,14 @@ namespace MemBai
             MemoryCleaner.CleanResult result = null;
             try
             {
-                result = await Task.Run(() => MemoryCleaner.Clean(opts, (pass, step) =>
+                result = await Task.Run(() => MemoryCleaner.Clean(opts, prof, (pass, total, step) =>
                 {
                     try
                     {
                         if (IsDisposed || !IsHandleCreated) return;
                         BeginInvoke((Action)(() =>
                         {
-                            try { if (cleaning) lblStatus.Text = "Cleaning…  Pass " + pass + "/2 — " + step + "…"; } catch { }
+                            try { if (cleaning) lblStatus.Text = "Cleaning…  " + MemoryCleaner.ProfileDisplayName(prof) + " — Pass " + pass + "/" + total + " — " + step + "…"; } catch { }
                         }));
                     }
                     catch { }
@@ -1718,11 +1794,11 @@ namespace MemBai
                     }
                     else if (result.StandbyAttempted && !result.StandbyPurged && opts.Standby)
                     {
-                        lblStatus.Text = "Super Clean done — freed " + freed + ". Standby purge did not run; try Run as administrator.";
+                        lblStatus.Text = MemoryCleaner.ProfileDisplayName(prof) + " Clean done — freed " + freed + ". Standby purge did not run; try Run as administrator.";
                     }
                     else
                     {
-                        lblStatus.Text = "Super Clean done — freed " + freed + ".";
+                        lblStatus.Text = MemoryCleaner.ProfileDisplayName(prof) + " Clean done — freed " + freed + ".";
                     }
                     // Game Mode: after a clean, say the PC is ready
                     // to play (unless the standby warning above is
@@ -1751,21 +1827,19 @@ namespace MemBai
                 {
                     string reason = string.IsNullOrEmpty(autoCleanReason) ? "Auto-clean" : "Auto-clean: " + autoCleanReason;
                     autoCleanReason = "";
-                    ShowBalloon("MemBai — " + reason, "Freed " + freed + " of memory.");
+                    ShowBalloon("MemBai — " + reason + " (" + MemoryCleaner.ProfileDisplayName(prof) + ")", "Freed " + freed + " of memory.");
                 }
                 else
                 {
-                    ShowBalloon("MemBai — Super Clean", "Freed " + freed + " of memory.");
+                    ShowBalloon("MemBai — " + MemoryCleaner.ProfileDisplayName(prof) + " Clean", "Freed " + freed + " of memory.");
                 }
             }
             finally
             {
                 cleaning = false;
                 try { btnClean.Enabled = true; } catch { }
-                try { btnClean.Text = "Super Clean"; } catch { }
+                try { btnClean.Text = MemoryCleaner.ProfileButtonText(prof); } catch { }
                 try { if (cleanMenuItem != null) cleanMenuItem.Enabled = true; } catch { }
-                try { if (miniForm != null) miniForm.SetCleaning(false); } catch { }
-                try { if (miniForm != null) miniForm.SetFreed(lastFreedText); } catch { }
             }
         }
 
@@ -1932,10 +2006,6 @@ namespace MemBai
                 cleanMenuItem.Click += (s, e) => { try { ShowFromTray(); DoClean(false); } catch { } };
                 trayMenu.Items.Add(cleanMenuItem);
 
-                var miniItem = new ToolStripMenuItem("Mini Mode");
-                miniItem.Click += (s, e) => { try { ShowMiniMode(); } catch { } };
-                trayMenu.Items.Add(miniItem);
-
                 gameModeMenuItem = new ToolStripMenuItem("🎮 Game Mode");
                 gameModeMenuItem.CheckOnClick = true;
                 try { gameModeMenuItem.Checked = Settings.GameMode; } catch { }
@@ -2081,11 +2151,6 @@ namespace MemBai
                     if (Settings.MinimizeToTray) { Hide(); ShowInTaskbar = false; }
                     else WindowState = FormWindowState.Minimized;
                 }
-                else if (e.Control && e.KeyCode == Keys.M)
-                {
-                    e.Handled = true;
-                    ShowMiniMode();
-                }
                 else if (e.Control && e.KeyCode == Keys.Q)
                 {
                     e.Handled = true;
@@ -2096,14 +2161,13 @@ namespace MemBai
             catch { }
         }
 
-        // Hide the main window (and Mini, if it is showing) to
-        // the tray. Timers keep running, so auto-clean and Game Mode
+        // Hide the main window to the tray. Timers keep running,
+        // so auto-clean and Game Mode
         // keep working in the background. The balloon shows once.
         public void HideToTray()
         {
             try
             {
-                if (miniForm != null && miniForm.Visible) miniForm.Hide();
                 Hide();
                 ShowInTaskbar = false;
                 if (!trayBalloonShown)
@@ -2140,7 +2204,6 @@ namespace MemBai
             try { if (refreshTimer != null) refreshTimer.Stop(); } catch { }
             try { if (animTimer != null) animTimer.Stop(); } catch { }
             try { if (fullscreenTimer != null) fullscreenTimer.Stop(); } catch { }
-            try { if (miniForm != null && !miniForm.IsDisposed) miniForm.ForceClose(); } catch { }
 
             // Save window size and position for the next start.
             // AUDIT FIX (v1.2): v1.1 saved nothing when closing
@@ -2179,6 +2242,7 @@ namespace MemBai
             catch { }
 
             try { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); } } catch { }
+            try { if (trayStatusIcon != null) trayStatusIcon.Dispose(); } catch { }
         }
     }
 }
