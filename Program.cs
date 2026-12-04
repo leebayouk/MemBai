@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.8 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.9 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -19,17 +19,16 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.8";
-        public const string AppVersionDisplay = "v1.5.8";
+        public const string AppVersion = "1.5.9";
+        public const string AppVersionDisplay = "v1.5.9";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.8 says the same thing in the same words.
+        // for v1.5.9 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F7E2 Gauge redesigned — the black line beside the RAM circle is gone for real this time. Pixel proof from the v1.5.7 screenshot found it: a 1px dark line ran exactly along the top and left edges of the gauge panel itself (not the track — the track was already invisible). The gauge area has no border and no panel edge any more, so only the green arc shows, floating on the plain dark card.\n" +
-            "\U0001F504 New \"Check for updates\" button in the main window, next to \"What's new\" — click it any time to check GitHub right now for a newer version. It always shows a result: the update when one is found, \"latest version\" when there is none, and the real reason when the check fails.\n" +
-            "Everything else from v1.5.7 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "\U0001F319 Tray menu redesigned — the right-click menu in the tray is dark like the app now, not the big white Windows menu. Same dark #252525 as the dashboard, light text, green checkmarks, dark hover, square corners, and a little smaller (8.5pt text) so the whole menu is shorter and narrower. Every item is exactly the same: Show MemBai, Clean Now, Game Mode, Check for updates, What's New, About MemBai, and Exit.\n" +
+            "Everything else from v1.5.8 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.

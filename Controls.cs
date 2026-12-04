@@ -115,6 +115,103 @@ namespace MemBai
         }
     }
 
+    // v1.5.9: dark tray menu. The tray right-click menu used to
+    // be the default white Windows menu — big, light, nothing
+    // like the app. This renderer paints it the same dark as the
+    // dashboard (#252525 card, #3A3A3A borders), with light text,
+    // green checkmarks, a dark hover, square corners, and no
+    // light image column down the left side.
+    internal sealed class DarkMenuColors : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Ui.Card; } }
+        public override Color MenuBorder { get { return Ui.Border; } }
+        public override Color MenuItemBorder { get { return Ui.Border; } }
+        public override Color MenuItemSelected { get { return Ui.Card2; } }
+        public override Color MenuItemSelectedGradientBegin { get { return Ui.Card2; } }
+        public override Color MenuItemSelectedGradientEnd { get { return Ui.Card2; } }
+        public override Color MenuItemPressedGradientBegin { get { return Ui.Card2; } }
+        public override Color MenuItemPressedGradientEnd { get { return Ui.Card2; } }
+        public override Color ImageMarginGradientBegin { get { return Ui.Card; } }
+        public override Color ImageMarginGradientMiddle { get { return Ui.Card; } }
+        public override Color ImageMarginGradientEnd { get { return Ui.Card; } }
+        public override Color CheckBackground { get { return Ui.Card2; } }
+        public override Color CheckSelectedBackground { get { return Ui.Card2; } }
+        public override Color CheckPressedBackground { get { return Ui.Card2; } }
+        public override Color SeparatorDark { get { return Ui.Border; } }
+        public override Color SeparatorLight { get { return Ui.Card; } }
+        public override Color MenuStripGradientBegin { get { return Ui.Card; } }
+        public override Color MenuStripGradientEnd { get { return Ui.Card; } }
+    }
+
+    // The renderer for the tray menu. Overrides the few paint
+    // steps where the default renderer would use light Windows
+    // colours: the menu background and border, the image margin
+    // (the check column — kept, but dark, so the checkmarks
+    // still have somewhere to sit), the separator line, the
+    // hover background, the item text (light on dark, grey for
+    // the two disabled info lines) and the checkmark itself,
+    // drawn green. Everything else (layout, measuring, clicks)
+    // is the normal ToolStrip behaviour, unchanged.
+    internal sealed class DarkTrayRenderer : ToolStripProfessionalRenderer
+    {
+        private static readonly SolidBrush MenuBrush = new SolidBrush(Ui.Card);
+        private static readonly SolidBrush HoverBrush = new SolidBrush(Ui.Card2);
+        private static readonly Pen BorderPen = new Pen(Ui.Border, 1);
+        private static readonly Pen CheckPen = new Pen(Ui.Green, 2);
+
+        public DarkTrayRenderer() : base(new DarkMenuColors()) { }
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            e.Graphics.FillRectangle(MenuBrush, e.AffectedBounds);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            e.Graphics.DrawRectangle(BorderPen, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+        }
+
+        protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+        {
+            e.Graphics.FillRectangle(MenuBrush, e.AffectedBounds);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            e.Graphics.FillRectangle(MenuBrush, e.Item.Bounds);
+            int y = e.Item.Bounds.Y + e.Item.Bounds.Height / 2;
+            e.Graphics.DrawLine(BorderPen, e.Item.Bounds.X + 6, y, e.Item.Bounds.Right - 6, y);
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (e.Item.Selected && e.Item.Enabled)
+                e.Graphics.FillRectangle(HoverBrush, e.Item.Bounds);
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            // Enabled items use their own ForeColor (light text,
+            // green for the "Update available" item). The two
+            // disabled info lines ("Last update check…", the
+            // closing note) are drawn in the muted grey, so they
+            // stay readable on the dark menu instead of the
+            // default black-on-dark.
+            Color c = e.Item.Enabled ? e.Item.ForeColor : Ui.Muted;
+            TextRenderer.DrawText(e.Graphics, e.Text, e.Item.Font, e.TextRectangle, c,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            // A green tick, centred in the check rectangle.
+            Rectangle r = e.ImageRectangle;
+            int cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+            e.Graphics.DrawLines(CheckPen, new Point[] {
+                new Point(cx - 6, cy), new Point(cx - 2, cy + 4), new Point(cx + 6, cy - 5) });
+        }
+    }
+
     // The big circular RAM gauge, drawn with GDI+: a coloured
     // arc (green <75%, orange 75-85%, red >85%) with a subtle
     // glow in the same colour, the % in the middle and the GB

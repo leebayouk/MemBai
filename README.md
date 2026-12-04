@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.8:** 🟢 **Gauge redesigned!** — the black line beside the RAM circle is gone for real, plus a new **"Check for updates"** button in the main window.
+> ✨ **New in v1.5.9:** 🌙 **Tray menu redesigned!** — the right-click menu in the tray is dark like the app now, not the big white Windows menu, and a little more compact too.
 
 ---
 
@@ -88,6 +88,11 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.9
+
+- 🌙 **Tray menu redesigned!** — the right-click menu in the tray is dark like the app now, not the big white Windows menu. Same dark #252525 as the dashboard, light text, green checkmarks, dark hover, square corners, and no light column on the left. It is also a little more compact (smaller text), so the whole menu is shorter and narrower. Every item is exactly the same: Show MemBai, Clean Now, Game Mode, Check for updates, What's New, About MemBai, and Exit.
+- 💚 Everything else from v1.5.8 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.8
 
@@ -190,6 +195,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.9** — Tray menu redesigned (dark like the app, green checkmarks, more compact). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.8** — Gauge redesigned (no border/panel edge around the RAM circle any more), new "Check for updates" button in the main window. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.7** — Gauge track invisible (same colour as the card). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.6** — Gauge track removed, About "&" fixed. See [CHANGELOG.md](CHANGELOG.md).

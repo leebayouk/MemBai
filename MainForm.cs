@@ -2574,8 +2574,20 @@ namespace MemBai
             try
             {
                 trayMenu = new ContextMenuStrip();
+                // v1.5.9: dark, compact tray menu — the default
+                // white Windows menu is gone. DarkTrayRenderer
+                // (Controls.cs) paints the menu #252525 with
+                // light text, green checks and a dark hover.
+                // Smaller font + tight outer padding make the
+                // whole menu shorter and narrower.
+                trayMenu.Renderer = new DarkTrayRenderer();
+                trayMenu.Font = new Font("Segoe UI", 8.5f);
+                trayMenu.BackColor = Ui.Card;
+                trayMenu.ForeColor = Ui.Text;
+                trayMenu.Padding = new Padding(2, 2, 2, 2);
+                trayMenu.ImageScalingSize = new Size(16, 16);
                 var showItem = new ToolStripMenuItem("Show MemBai");
-                showItem.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+                showItem.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
                 showItem.Click += (s, e) => { try { ShowFromTray(); } catch { } };
                 trayMenu.Items.Add(showItem);
 
@@ -2610,7 +2622,7 @@ namespace MemBai
                 // was missed. Clicking it opens the window and
                 // shows the update prompt at once.
                 updateAvailableItem = new ToolStripMenuItem("Update available");
-                updateAvailableItem.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+                updateAvailableItem.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
                 updateAvailableItem.Visible = false;
                 updateAvailableItem.Click += (s, e) =>
                 {
@@ -2653,6 +2665,18 @@ namespace MemBai
                 var exitItem = new ToolStripMenuItem("Exit");
                 exitItem.Click += (s, e) => { try { realExit = true; Close(); } catch { } };
                 trayMenu.Items.Add(exitItem);
+
+                // v1.5.9: text colours for the dark menu. Every
+                // item gets the light dashboard text; the two
+                // disabled info lines are drawn muted grey by the
+                // renderer, so they stay readable on dark. The
+                // "Update available" item is green and bold so a
+                // waiting update stands out.
+                foreach (ToolStripItem it in trayMenu.Items)
+                {
+                    try { it.ForeColor = it.Enabled ? Ui.Text : Ui.Muted; } catch { }
+                }
+                try { updateAvailableItem.ForeColor = Ui.Green; } catch { }
 
                 trayIcon = new NotifyIcon();
                 try { trayIcon.Icon = this.Icon; } catch { }
