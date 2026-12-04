@@ -168,6 +168,12 @@ namespace MemBai
         {
             var lbl = new Label();
             lbl.Text = text;
+            // v1.5.6: UseMnemonic = false — a Label treats "&"
+            // as a mnemonic prefix by default and hides it, so
+            // "leebayouk & STVET" showed as "leebayouk STVET"
+            // on the user's PC. With mnemonics off the "&"
+            // is drawn as a normal character.
+            lbl.UseMnemonic = false;
             lbl.Font = font;
             lbl.ForeColor = color;
             lbl.BackColor = Color.Transparent;

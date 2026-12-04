@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.5 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.6 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -19,17 +19,17 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.5";
-        public const string AppVersionDisplay = "v1.5.5";
+        public const string AppVersion = "1.5.6";
+        public const string AppVersionDisplay = "v1.5.6";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.5 says the same thing in the same words.
+        // for v1.5.6 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F7E2 Gauge ring fixed for real — the black line beside the RAM circle is gone. The track is a clear mid-grey now (#5C5C5C), so the unused part of the ring is clearly a grey track, not a black line. (The v1.5.4 softening to #404040 was barely lighter than the dark card, so it still read as black next to the bright green arc — and the screenshot showed the old #3A3A3A track, which proved v1.5.4 never reached him at all: the updater is fixed too, see below.)\n" +
-            "\U0001F504 Automatic updates fixed for real — a found update is no longer just one 3-second balloon a day that is easy to miss: it now stays in the tray menu as a bold \"Update to vX.Y available\" item you can click any time, the tray tooltip says an update is waiting, and the balloon comes back every hour while the update waits. The check now runs every hour (was every 6 hours), a failed check really retries in 15 minutes, and opening the window checks again when the last check is over an hour old. After an update the new version always opens its window and shows What's New once — that path is now backed up in three places, so it cannot stay silent.\n" +
-            "Everything else from v1.5.4 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "\U0001F7E2 Gauge track removed — only the green arc shows now. The grey track kept reading as a black line on the user's PC at every shade, so it is gone completely: there is no ring left to turn black.\n" +
+            "\U0001F4DD About fixed — the credits line now shows \"leebayouk & STVET\" properly. The \"&\" was hidden before (Windows treats it as a shortcut marker on labels), so it read as \"leebayouk STVET\".\n" +
+            "Everything else from v1.5.5 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.

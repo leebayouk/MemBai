@@ -82,11 +82,16 @@ namespace MemBai
         }
     }
 
-    // The big circular RAM gauge, drawn with GDI+: a track ring, a
-    // coloured arc (green <75%, orange 75-85%, red >85%) with a
-    // subtle glow in the same colour, the % in the middle and the
-    // GB below it. Text is drawn with a centred StringFormat so
-    // % / GB / status are all centred on the gauge centre X.
+    // The big circular RAM gauge, drawn with GDI+: a coloured
+    // arc (green <75%, orange 75-85%, red >85%) with a subtle
+    // glow in the same colour, the % in the middle and the GB
+    // below it. v1.5.6: there is NO track ring any more — the
+    // arc is drawn straight onto the plain card background.
+    // The track kept reading as a black line on the user's PC
+    // at every shade (#3A3A3A, #404040, #5C5C5C), so it is
+    // gone: only the arc shows now, nothing to turn black.
+    // Text is drawn with a centred StringFormat so % / GB /
+    // status are all centred on the gauge centre X.
     internal class GaugePanel : Panel
     {
         public double Percent = 0;
@@ -108,19 +113,9 @@ namespace MemBai
         private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
         private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
         private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
-        // v1.5.5: the track pen is a clear mid-grey (#5C5C5C).
-        // v1.5.4 softened it from #3A3A3A to #404040 — but that
-        // is only 27 levels above the #252525 card, so it still
-        // read as a thick BLACK line beside the bright green
-        // arc. Proof from the screenshot: its track pixels
-        // were 50-58, max 58 = #3A3A3A, so he was still on the
-        // pre-1.5.4 build (the updater never delivered v1.5.4 —
-        // see the updater fixes in MainForm.cs). #5C5C5C is 55
-        // levels above the card, so the unused part of the ring
-        // is clearly a grey track now, not a black line. The
-        // closed-ellipse track from v1.5.4 stays — it has no
-        // seam — the colour was the real problem, not the seam.
-        private static readonly Pen TrackPen = new Pen(Color.FromArgb(0x5C, 0x5C, 0x5C), 13) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        // v1.5.6: NO track pen any more — the track ring is
+        // removed completely (see OnPaint). There is nothing
+        // left here that could draw a dark ring beside the arc.
 
         private static SolidBrush BrushFor(Color c)
         {
@@ -154,16 +149,11 @@ namespace MemBai
             int y = (Height - size) / 2;
             Rectangle ring = new Rectangle(x, y, size, size);
 
-            // v1.5.4: the track is a closed ELLIPSE, not a 0-360
-            // arc. DrawArc with a 360 sweep does not join cleanly
-            // in GDI+ — it leaves a hairline seam at angle 0 (3
-            // o'clock, right side), where the card background
-            // shows through the ring as a thin black line. At
-            // 26% the green arc ends at ~3.6 degrees, right next
-            // to that seam, so the black line sat beside the end
-            // of the green arc. An ellipse has no start/end, so
-            // no seam. The ring is one smooth circle now.
-            g.DrawEllipse(TrackPen, ring);
+            // v1.5.6: NO track is drawn. The old track ring
+            // (closed ellipse, #5C5C5C) is gone completely —
+            // only the coloured arc below is drawn, straight
+            // onto the card background. At 0% there is no arc
+            // either, so the gauge shows just the numbers.
             Color c = Ui.ForPercent(Percent);
             float sweep = (float)(Percent * 3.6);
             if (sweep > 0.5f)
@@ -171,12 +161,12 @@ namespace MemBai
                 // Subtle outer glow in the gauge colour, drawn
                 // first so the crisp arc sits on top of it.
                 // v1.5.4: round caps — the old flat caps ended
-                // abruptly at the arc ends, a hard step between
-                // the glow-covered track and the bare track.
+                // abruptly at the arc ends, a hard step.
                 // v1.5.5: glow is 17px (was 19px) — the old glow
-                // was much wider than the 13px track, so the green
-                // arc looked fat and the bare track beside it
-                // looked like a thin black line by comparison.
+                // was much wider than the 13px arc, so the arc
+                // looked fat beside the bare track.
+                // v1.5.6: the track is gone, so the glow sits on
+                // the plain card background now.
                 using (Pen glow = new Pen(Color.FromArgb(50, c), 17))
                 {
                     glow.StartCap = LineCap.Round;

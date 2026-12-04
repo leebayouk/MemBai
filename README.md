@@ -89,6 +89,12 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ---
 
+## 🆕 What's New in v1.5.6
+
+- 🟢 **Gauge track removed!** — only the coloured arc shows now. The grey ring kept reading as a black line on the PC at every shade, so the track is gone completely: no ring left to turn black. At 0% there is just the number, no ring at all.
+- 📝 **About fixed!** — the credits line now shows "leebayouk & STVET" properly. The "&" was hidden before, so it read as "leebayouk STVET".
+- 💚 Everything else from v1.5.5 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## 🆕 What's New in v1.5.5
 
 - 🟢 **Gauge ring fixed for real!** — the black line beside the RAM circle is gone. The track is a clear mid-grey now (#5C5C5C), so the unused part of the ring is clearly a grey track, not a black line. The v1.5.4 softening was barely lighter than the dark card, so it still read as black — and the screenshot proved v1.5.4 never even reached the PC, because the updater is fixed too (below).

@@ -3,6 +3,12 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.5.6
+
+- 🟢 Gauge track removed — only the coloured arc shows now. The track kept reading as a black line on the user's PC at every shade (#3A3A3A, #404040, #5C5C5C), so changing the shade again would not fix it: the track drawing is gone completely from `GaugePanel.OnPaint` (`Controls.cs`) — no track pen, no track ellipse, nothing to turn black. The arc (green <75%, orange 75–85%, red >85%, round caps, same 13px width, same glow) is drawn straight onto the plain #252525 card. At 0% there is no arc and no ring, just the numbers; at 100% the arc is a full closed circle with no seam. The % logic, GB numbers, status colours and layout are unchanged.
+- 📝 About fixed — the credits line now shows "leebayouk & STVET". The "&" was hidden because a WinForms Label treats "&" as a shortcut marker by default; the About labels now have UseMnemonic = false, so the "&" is drawn as a normal character.
+- Everything else from v1.5.5 is unchanged: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.5
 
 - 🟢 Gauge ring fixed for real — the black line beside the RAM circle is gone. The track is now a clear mid-grey (#5C5C5C). Proof from the screenshot: its track pixels were 50–58, max 58 = #3A3A3A, the pre-1.5.4 colour — so v1.5.4 never reached him at all. And even the v1.5.4 softening to #404040 was only 27 levels above the #252525 card, so it still read as black next to the bright green arc (a pixel render check: old track 58 vs card 37 = 21 levels, v1.5.4 64 vs 37 = 27 levels, new 92 vs 37 = 55 levels — clearly grey now). The closed-ellipse track from v1.5.4 stays (no seam — the colour was the real problem, not the seam), and the glow is narrower now (17px instead of 19px) so the green arc and the grey track look the same width. The % logic, GB numbers, status colours and layout are unchanged.
