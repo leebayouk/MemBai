@@ -3,6 +3,12 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.3.0 — WinForms
+
+- Game Mode is here! Turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game — it starts again when you are back on the desktop.
+- Mini Mode is here too! A tiny window that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu, to switch — Expand brings the full window back.
+- Everything else from v1.2.1 is still here: themes, dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.2.1 — WinForms
 
 - Themes are here! Pick Green, Purple, Blue, Red or Gold from the swatches in the bottom bar — the whole window repaints at once, no restart. Your pick is remembered.

@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.2.1:** pick your favourite colour! MemBai now has **5 themes** — Green, Purple, Blue, Red and Gold — just like the GamesBai Launcher. 🎨
+> ✨ **New in v1.3.0:** 🎮 **Game Mode** and 🪟 **Mini Mode** — clean your RAM before you play, and keep a tiny RAM window on top of your game!
 
 ---
 
@@ -22,6 +22,8 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 
 ## 🌟 Features
 
+- 🎮 **Game Mode** — turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game. Find it in the header or in the tray menu!
+- 🪟 **Mini Mode** — a tiny window (340×130) that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu. Expand brings the full window back!
 - 🎯 **Big animated RAM gauge** — green when RAM is fine, orange when it's high, red when it's very high. You can tell how your PC is doing at a glance!
 - 📈 **Live 60-second graph** — your RAM usage over the last minute, updating every second.
 - 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard. (Look, no kill button — we just show you who's eating your RAM! 👀)
@@ -68,6 +70,8 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 ## 🎮 Usage
 
 - Click **Super Clean** 🧹 to free RAM now. The status line shows the progress ("Cleaning… Pass 1/2 — working sets…").
+- Turn on **Game Mode** 🎮 before you play — it cleans once, then pauses auto-clean while your game is fullscreen.
+- Tap the **Mini** button ▭ in the header (or **Ctrl+M**) to switch to Mini Mode — a tiny window that stays on top of your game. **Esc** in Mini goes back to the full window.
 - Turn on **Auto-clean** 🤖 and pick the limit (70%, 80% or 90%) to let it clean by itself.
 - Pick a **theme** 🎨 from the swatches in the bottom bar — Green, Purple, Blue, Red or Gold!
 - **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it.
@@ -75,6 +79,12 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - **Esc** minimises to the tray, **Ctrl+Q** quits. ⌨️
 
 ---
+
+## 🆕 What's New in v1.3.0
+
+- 🎮 **Game Mode is here!** Turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game — it starts again when you are back on the desktop. Find it in the header, or in the tray menu.
+- 🪟 **Mini Mode is here too!** A tiny window that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu, to switch — Expand brings the full window back. (Ctrl+M switches too, Esc in Mini goes back to full.)
+- ✨ Everything else from v1.2.1 is still here: themes, dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.2.1
 
@@ -107,6 +117,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.3.0** — Game Mode (clean once, pause auto-clean while a game is fullscreen), Mini Mode (tiny always-on-top window), see [CHANGELOG.md](CHANGELOG.md).
 - **v1.2.1** — Themes (Green, Purple, Blue, Red, Gold), friendlier README, updater test release. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.2** — Dark title bar, app icon fixed, automatic updates + What's New, top memory hogs, clean history, Super Clean progress, auto-clean on low free RAM, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.1** — Square corners, top cards no longer cut off, graph draws from the first sample, code audit fixes.

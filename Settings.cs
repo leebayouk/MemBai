@@ -52,6 +52,14 @@ namespace MemBai
             set { SetBool("AutoClean", value); }
         }
 
+        // Game Mode (v1.3.0): clean once on turn-on, pause
+        // auto-clean while a fullscreen game is in the foreground.
+        public static bool GameMode
+        {
+            get { return GetBool("GameMode", false); }
+            set { SetBool("GameMode", value); }
+        }
+
         public static int Threshold
         {
             get

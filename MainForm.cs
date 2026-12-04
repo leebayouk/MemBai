@@ -8,10 +8,25 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.2.1 (WinForms) — the main window. Dark theme, same
+    // MemBai v1.3.0 (WinForms) — the main window. Dark theme, same
     // dashboard as the WinUI version: big RAM gauge on the left,
     // Used / Free / Standby / Cached cards, a live 60-second
     // graph, top memory hogs and a Super Clean button.
+    //
+    // v1.3.0 changes (both picked from the suggestions):
+    //   - GAME MODE: a toggle pill in the header (+ tray menu).
+    //     Turning it on runs Super Clean once, shows a green GAME
+    //     MODE pill in the header, and pauses auto-clean while a
+    //     fullscreen app (a game) is in the foreground — detected
+    //     every 2s with GetForegroundWindow + GetWindowRect.
+    //     Manual Super Clean always works. Turning it off resumes
+    //     auto-clean straight away.
+    //   - MINI MODE: a tiny 340x130 always-on-top window with just
+    //     the RAM %, GB, a Clean button and Expand / tray buttons.
+    //     "Mini" button in the header, "Mini Mode" in the tray
+    //     menu, Ctrl+M, Esc in Mini goes back to full. Mini is a
+    //     second view of the same MainForm — one engine, one set
+    //     of timers, shared theme and Game Mode state.
     //
     // v1.2.1 changes:
     //   - THEMES: same 5 themes as the GamesBai Launcher — Green,
@@ -66,6 +81,11 @@ namespace MemBai
         private int lastTooltipPct = -1;
         private int tickCount = 0;
         private bool wasMaximizedBeforeMin = false;
+        private bool gameModeOn = false;
+        private bool fullscreenNow = false;
+        private Timer fullscreenTimer;
+        private MiniForm miniForm = null;
+        private bool miniPlaced = false;
 
         private MemoryCleaner.MemoryStats latestStats = null;
         private List<double> history = new List<double>();
@@ -77,6 +97,7 @@ namespace MemBai
         private NotifyIcon trayIcon;
         private ContextMenuStrip trayMenu;
         private ToolStripMenuItem cleanMenuItem;
+        private ToolStripMenuItem gameModeMenuItem;
         private ToolStripMenuItem updateAutoItem;
         private ToolTip tip;
 
@@ -96,6 +117,8 @@ namespace MemBai
         private Button[] themeSwatches = new Button[5];
         private LinkLabel lnkWhatsNew;
         private Button btnMin;
+        private Button btnMini;
+        private Button btnGameMode;
         private Button btnMax;
         private Button btnClose;
 
@@ -138,6 +161,13 @@ namespace MemBai
         private static extern bool ReleaseCapture();
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int WM_GETMINMAXINFO = 0x24;
         private const int WM_NCHITTEST = 0x84;
@@ -233,6 +263,13 @@ namespace MemBai
             animTimer.Interval = 50;
             animTimer.Tick += AnimTimer_Tick;
             animTimer.Start();
+
+            // Fullscreen check for Game Mode: every 2 seconds, so
+            // auto-clean can pause while a game is fullscreen.
+            fullscreenTimer = new Timer();
+            fullscreenTimer.Interval = 2000;
+            fullscreenTimer.Tick += FullscreenTimer_Tick;
+            fullscreenTimer.Start();
 
             RefreshStats();
         }
@@ -513,6 +550,27 @@ namespace MemBai
             btnClose.FlatAppearance.MouseDownBackColor = Theme.Red;
             btnClose.Click += (s, e) => { try { Close(); } catch { } };
             header.Controls.Add(btnClose);
+
+            // Mini Mode button: a 4th square title button (▭) that
+            // switches to the tiny always-on-top Mini window.
+            btnMini = MakeTitleButton("▭", "Mini Mode (Ctrl+M)");
+            btnMini.Click += (s, e) => { try { ShowMiniMode(); } catch { } };
+            header.Controls.Add(btnMini);
+
+            // Game Mode toggle pill in the header: when ON it is a
+            // solid green "GAME MODE" pill; when OFF it is a quiet
+            // dark button. Clicking it toggles Game Mode.
+            btnGameMode = new Button();
+            btnGameMode.Text = "🎮 Game Mode";
+            btnGameMode.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            btnGameMode.ForeColor = Theme.Muted;
+            btnGameMode.BackColor = Theme.Card2;
+            btnGameMode.FlatStyle = FlatStyle.Flat;
+            btnGameMode.FlatAppearance.BorderSize = 0;
+            btnGameMode.Cursor = Cursors.Hand;
+            if (tip != null) tip.SetToolTip(btnGameMode, "Game Mode: clean now, pause auto-clean while a game is fullscreen");
+            btnGameMode.Click += (s, e) => { try { SetGameMode(!gameModeOn, true); } catch { } };
+            header.Controls.Add(btnGameMode);
 
             // ---- Bottom bar (64px, bottom) ----
             bottom = new Panel();
@@ -902,16 +960,21 @@ namespace MemBai
             bottom.Bounds = new Rectangle(0, ch - 64, cw, 64);
             main.Bounds = new Rectangle(0, 56, cw, ch - 120);
 
-            // Title buttons: far right, 46px each, full header height.
+            // Header right cluster (310px): Game Mode pill 118px
+            // + Mini / minimise / maximise / close, 46px each.
+            // At the 860px minimum width the version + "What's new"
+            // link still have ~400px clear of the title/subtitle.
             btnClose.Bounds = new Rectangle(cw - 46, 0, 46, 56);
             btnMax.Bounds = new Rectangle(cw - 92, 0, 46, 56);
             btnMin.Bounds = new Rectangle(cw - 138, 0, 46, 56);
+            btnMini.Bounds = new Rectangle(cw - 184, 0, 46, 56);
+            btnGameMode.Bounds = new Rectangle(cw - 310, 13, 118, 30);
             // Version label + "What's new" link, right-aligned just
-            // left of the title buttons, on the same baseline.
+            // left of the Game Mode pill, on the same baseline.
             int linkW = lnkWhatsNew.PreferredWidth;
-            lnkWhatsNew.Location = new Point(cw - 138 - 12 - linkW, 18);
+            lnkWhatsNew.Location = new Point(cw - 310 - 12 - linkW, 18);
             int verW = lblVer.PreferredWidth;
-            lblVer.Location = new Point(cw - 138 - 12 - linkW - 10 - verW, 18);
+            lblVer.Location = new Point(cw - 310 - 12 - linkW - 10 - verW, 18);
 
             leftCard.Bounds = new Rectangle(12, 12, 300, main.Height - 24);
             rightPanel.Bounds = new Rectangle(324, 12, cw - 336, main.Height - 24);
@@ -1098,7 +1161,189 @@ namespace MemBai
                 try { if (graph != null) graph.Invalidate(); } catch { }
                 try { if (gauge != null) gauge.Invalidate(); } catch { }
                 try { if (header != null) header.Invalidate(); } catch { }
+                try { if (miniForm != null && !miniForm.IsDisposed) miniForm.ApplyTheme(); } catch { }
                 try { Invalidate(); } catch { }
+            }
+            catch { }
+        }
+
+        // ---- Game Mode (v1.3.0) ----
+        //
+        // Turning it ON runs Super Clean once and shows a green
+        // GAME MODE pill in the header. While it is ON, auto-clean
+        // pauses whenever a fullscreen app (a game) is in the
+        // foreground — checked every 2 seconds. Manual Super Clean
+        // always works, in or out of Game Mode.
+
+        public void SetGameMode(bool on, bool runClean)
+        {
+            try
+            {
+                gameModeOn = on;
+                Settings.GameMode = on;
+                UpdateGameModeUI();
+                if (on)
+                {
+                    if (runClean)
+                    {
+                        try { lblStatus.Text = "🎮 Game Mode ON — cleaning RAM, ready to play…"; } catch { }
+                        DoClean(false);
+                    }
+                    else
+                    {
+                        try { lblStatus.Text = "🎮 Game Mode ON — auto-clean pauses while a game is fullscreen."; } catch { }
+                    }
+                }
+                else
+                {
+                    try { lblStatus.Text = "Ready"; } catch { }
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateGameModeUI()
+        {
+            try
+            {
+                if (btnGameMode != null)
+                {
+                    if (gameModeOn)
+                    {
+                        btnGameMode.Text = "🎮 GAME MODE";
+                        btnGameMode.BackColor = Theme.Green;
+                        btnGameMode.ForeColor = Color.White;
+                    }
+                    else
+                    {
+                        btnGameMode.Text = "🎮 Game Mode";
+                        btnGameMode.BackColor = Theme.Card2;
+                        btnGameMode.ForeColor = Theme.Muted;
+                    }
+                }
+                if (gameModeMenuItem != null) gameModeMenuItem.Checked = gameModeOn;
+            }
+            catch { }
+        }
+
+        // Fullscreen check, every 2 seconds. Only the status line
+        // changes when the state flips — the auto-clean gate itself
+        // lives in RefreshTimer_Tick.
+        private void FullscreenTimer_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                bool fs = IsFullscreenForeground();
+                if (fs == fullscreenNow) return;
+                fullscreenNow = fs;
+                if (gameModeOn && !cleaning)
+                {
+                    try
+                    {
+                        lblStatus.Text = fs
+                            ? "🎮 Game Mode — auto-clean paused while the game is fullscreen."
+                            : "🎮 Game Mode ON — RAM cleaned, ready to play.";
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        // True when the foreground window fills the whole screen
+        // (a fullscreen game). Read-only: no hooking, no killing.
+        // Fails safe — any error means "not fullscreen", so
+        // auto-clean keeps working exactly as before.
+        private bool IsFullscreenForeground()
+        {
+            try
+            {
+                IntPtr h = GetForegroundWindow();
+                if (h == IntPtr.Zero) return false;
+                if (h == Handle) return false;
+                if (miniForm != null && h == miniForm.Handle) return false;
+                RECT r;
+                if (!GetWindowRect(h, out r)) return false;
+                if (r.Right - r.Left <= 0 || r.Bottom - r.Top <= 0) return false;
+                Rectangle screen;
+                try { screen = Screen.FromHandle(h).Bounds; }
+                catch { screen = Screen.PrimaryScreen.Bounds; }
+                const int tol = 4;
+                return r.Left <= screen.Left + tol && r.Top <= screen.Top + tol &&
+                       r.Right >= screen.Right - tol && r.Bottom >= screen.Bottom - tol;
+            }
+            catch { return false; }
+        }
+
+        // ---- Mini Mode (v1.3.0) ----
+        //
+        // Mini is a second VIEW of this same form — one engine, one
+        // set of timers, shared theme and Game Mode state. It is
+        // never the startup mode: the app always opens full.
+
+        public void RequestClean()
+        {
+            try { DoClean(false); } catch { }
+        }
+
+        public void ShowMiniMode()
+        {
+            try
+            {
+                if (miniForm == null || miniForm.IsDisposed)
+                {
+                    miniForm = new MiniForm(this);
+                    miniForm.ApplyTheme();
+                    miniPlaced = false;
+                }
+                // First time: bottom-right of the working area.
+                // After that it stays where the user dragged it.
+                if (!miniPlaced)
+                {
+                    try
+                    {
+                        Rectangle wa = Screen.FromControl(this).WorkingArea;
+                        miniForm.Location = new Point(wa.Right - miniForm.Width - 16, wa.Bottom - miniForm.Height - 16);
+                        miniPlaced = true;
+                    }
+                    catch { miniForm.StartPosition = FormStartPosition.CenterScreen; }
+                }
+                Hide();
+                ShowInTaskbar = false;
+                miniForm.Show();
+                miniForm.BringToFront();
+                miniForm.Activate();
+                try { RefreshStats(); } catch { }
+            }
+            catch { }
+        }
+
+        public void ShowFullMode()
+        {
+            try
+            {
+                if (miniForm != null && miniForm.Visible) miniForm.Hide();
+                Show();
+                ShowInTaskbar = true;
+                WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
+                Activate();
+                BringToFront();
+            }
+            catch { }
+        }
+
+        public void HideToTrayFromMini()
+        {
+            try
+            {
+                if (miniForm != null && miniForm.Visible) miniForm.Hide();
+                Hide();
+                ShowInTaskbar = false;
+                if (!trayBalloonShown)
+                {
+                    trayBalloonShown = true;
+                    ShowBalloon("MemBai", "MemBai is still running here — click the tray icon to open it.");
+                }
             }
             catch { }
         }
@@ -1120,6 +1365,9 @@ namespace MemBai
         private void LoadSettingsToUI()
         {
             try { ApplyTheme(Settings.Theme); } catch { }
+            // Restore Game Mode quietly (no clean on startup — the
+            // clean runs only when the user turns it on).
+            try { SetGameMode(Settings.GameMode, false); } catch { }
             try { chkAutoClean.Checked = Settings.AutoClean; } catch { }
             try { cmbThreshold.SelectedIndex = Settings.Threshold == 70 ? 0 : Settings.Threshold == 90 ? 2 : 1; } catch { }
             try
@@ -1181,7 +1429,9 @@ namespace MemBai
             catch { }
             try
             {
-                if (!cleaning && Settings.AutoClean && latestStats != null)
+                // Game Mode: never auto-clean while a fullscreen
+                // game is in the foreground (no stutter mid-game).
+                if (!cleaning && Settings.AutoClean && latestStats != null && !(gameModeOn && fullscreenNow))
                 {
                     string reason = null;
                     if (latestStats.UsedPercent >= Settings.Threshold)
@@ -1236,6 +1486,13 @@ namespace MemBai
             catch { }
 
             gauge.GbText = MemoryCleaner.FormatGB(stats.UsedBytes) + " / " + MemoryCleaner.FormatGB(stats.TotalBytes);
+            // Mini Mode shows the same numbers: push them to it.
+            try
+            {
+                if (miniForm != null && miniForm.Visible)
+                    miniForm.UpdateStats((int)Math.Round(stats.UsedPercent), gauge.GbText, gameModeOn);
+            }
+            catch { }
             if (Math.Abs(displayedPct - targetPct) < 0.1)
             {
                 displayedPct = targetPct;
@@ -1390,6 +1647,7 @@ namespace MemBai
             if (cleaning) return;
             cleaning = true;
             try { btnClean.Enabled = false; } catch { }
+            try { if (miniForm != null) miniForm.SetCleaning(true); } catch { }
             try { if (cleanMenuItem != null) cleanMenuItem.Enabled = false; } catch { }
             try { btnClean.Text = "Cleaning…"; } catch { }
             try { lblStatus.Text = "Super Clean running…"; } catch { }
@@ -1463,6 +1721,12 @@ namespace MemBai
                     {
                         lblStatus.Text = "Super Clean done — freed " + freed + ".";
                     }
+                    // Game Mode: after a clean, say the PC is ready
+                    // to play (unless the standby warning above is
+                    // showing — that warning stays).
+                    if (gameModeOn && string.IsNullOrEmpty(result.Note) &&
+                        !(result.StandbyAttempted && !result.StandbyPurged && opts.Standby))
+                        lblStatus.Text = "🎮 Game Mode ON — RAM cleaned, ready to play.";
                 }
                 catch { }
                 try
@@ -1497,6 +1761,8 @@ namespace MemBai
                 try { btnClean.Enabled = true; } catch { }
                 try { btnClean.Text = "Super Clean"; } catch { }
                 try { if (cleanMenuItem != null) cleanMenuItem.Enabled = true; } catch { }
+                try { if (miniForm != null) miniForm.SetCleaning(false); } catch { }
+                try { if (miniForm != null) miniForm.SetFreed(lastFreedText); } catch { }
             }
         }
 
@@ -1658,6 +1924,16 @@ namespace MemBai
                 cleanMenuItem.Click += (s, e) => { try { ShowFromTray(); DoClean(false); } catch { } };
                 trayMenu.Items.Add(cleanMenuItem);
 
+                var miniItem = new ToolStripMenuItem("Mini Mode");
+                miniItem.Click += (s, e) => { try { ShowMiniMode(); } catch { } };
+                trayMenu.Items.Add(miniItem);
+
+                gameModeMenuItem = new ToolStripMenuItem("🎮 Game Mode");
+                gameModeMenuItem.CheckOnClick = true;
+                try { gameModeMenuItem.Checked = Settings.GameMode; } catch { }
+                gameModeMenuItem.Click += (s, e) => { try { SetGameMode(gameModeMenuItem.Checked, true); } catch { } };
+                trayMenu.Items.Add(gameModeMenuItem);
+
                 trayMenu.Items.Add(new ToolStripSeparator());
 
                 var updateItem = new ToolStripMenuItem("Check for updates");
@@ -1789,6 +2065,11 @@ namespace MemBai
                     if (Settings.MinimizeToTray) { Hide(); ShowInTaskbar = false; }
                     else WindowState = FormWindowState.Minimized;
                 }
+                else if (e.Control && e.KeyCode == Keys.M)
+                {
+                    e.Handled = true;
+                    ShowMiniMode();
+                }
                 else if (e.Control && e.KeyCode == Keys.Q)
                 {
                     e.Handled = true;
@@ -1804,6 +2085,8 @@ namespace MemBai
             // firing and touching disposed controls.
             try { if (refreshTimer != null) refreshTimer.Stop(); } catch { }
             try { if (animTimer != null) animTimer.Stop(); } catch { }
+            try { if (fullscreenTimer != null) fullscreenTimer.Stop(); } catch { }
+            try { if (miniForm != null && !miniForm.IsDisposed) miniForm.ForceClose(); } catch { }
 
             // Save window size and position for the next start.
             // AUDIT FIX (v1.2): v1.1 saved nothing when closing
