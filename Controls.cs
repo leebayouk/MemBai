@@ -108,13 +108,19 @@ namespace MemBai
         private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
         private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
         private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
-        // v1.5.4: the track pen is a soft grey (#404040) with
-        // round caps — the old track used Ui.Border (#3A3A3A),
-        // barely lighter than the card (#252525), so the unused
-        // part of the ring read as a thick BLACK line beside the
-        // green arc. #404040 is clearly a grey ring, still dark
-        // enough to contrast with the green/orange/red arc.
-        private static readonly Pen TrackPen = new Pen(Color.FromArgb(0x40, 0x40, 0x40), 13) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        // v1.5.5: the track pen is a clear mid-grey (#5C5C5C).
+        // v1.5.4 softened it from #3A3A3A to #404040 — but that
+        // is only 27 levels above the #252525 card, so it still
+        // read as a thick BLACK line beside the bright green
+        // arc. Proof from the screenshot: its track pixels
+        // were 50-58, max 58 = #3A3A3A, so he was still on the
+        // pre-1.5.4 build (the updater never delivered v1.5.4 —
+        // see the updater fixes in MainForm.cs). #5C5C5C is 55
+        // levels above the card, so the unused part of the ring
+        // is clearly a grey track now, not a black line. The
+        // closed-ellipse track from v1.5.4 stays — it has no
+        // seam — the colour was the real problem, not the seam.
+        private static readonly Pen TrackPen = new Pen(Color.FromArgb(0x5C, 0x5C, 0x5C), 13) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
         private static SolidBrush BrushFor(Color c)
         {
@@ -167,7 +173,11 @@ namespace MemBai
                 // v1.5.4: round caps — the old flat caps ended
                 // abruptly at the arc ends, a hard step between
                 // the glow-covered track and the bare track.
-                using (Pen glow = new Pen(Color.FromArgb(50, c), 19))
+                // v1.5.5: glow is 17px (was 19px) — the old glow
+                // was much wider than the 13px track, so the green
+                // arc looked fat and the bare track beside it
+                // looked like a thin black line by comparison.
+                using (Pen glow = new Pen(Color.FromArgb(50, c), 17))
                 {
                     glow.StartCap = LineCap.Round;
                     glow.EndCap = LineCap.Round;

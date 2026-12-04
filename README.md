@@ -34,7 +34,7 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
 - 🔔 **Minimise to tray** — left-click the tray icon to show or hide the window, right-click it for Show / Clean Now / Check for updates / What's New / About MemBai / Exit.
 - 👆 **About MemBai** — click the green M logo in the top-left corner (or the version number, or About MemBai in the tray menu) to see who made MemBai and how it was built! 💚
-- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every 6 hours, even while it sits in the tray — and can update itself. A failed check retries in 15 minutes. The tray menu shows when the last check ran and what it found. When an update is found while the window is open, it shows a What's New prompt; while the window is hidden in the tray, it shows a small balloon instead (at most once a day) — click it when you want the update. When there is no update it stays silent. After an update the new version always opens its window and shows a What's New window with what changed. ✨
+- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every hour, even while it sits in the tray — and can update itself. A failed check really retries in 15 minutes. The tray menu shows when the last check ran, what it found, and the real failure reason when it fails. When an update is found while the window is hidden, it stays in the tray menu as a bold "Update to vX.Y available" item you can click any time, the tray tooltip says an update is waiting, and a balloon comes back every hour while it waits. When an update is found while the window is open, it shows a What's New prompt. When there is no update it stays silent. After an update the new version always opens its window and shows a What's New window with what changed. ✨
 - 🌙 **Dark, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
 - 🪶 **Tiny and fast** — one small MemBai.exe, about 110 KB. No installer, no bloat, no ads.
 
@@ -88,6 +88,13 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.5
+
+- 🟢 **Gauge ring fixed for real!** — the black line beside the RAM circle is gone. The track is a clear mid-grey now (#5C5C5C), so the unused part of the ring is clearly a grey track, not a black line. The v1.5.4 softening was barely lighter than the dark card, so it still read as black — and the screenshot proved v1.5.4 never even reached the PC, because the updater is fixed too (below).
+- 🔄 **Automatic updates fixed for real!** — a found update is no longer just one 3-second balloon a day that is easy to miss: it now stays in the tray menu as a bold "Update to vX.Y available" item, the tray tooltip says an update is waiting, and the balloon comes back every hour while it waits. The check runs every hour (was every 6 hours), a failed check really retries in 15 minutes, and opening the window checks again when the last check is over an hour old. The tray menu shows the real failure reason when a check fails.
+- 🪟 **Window pops up after an update!** — the pop-up is now backed up in three places, so it cannot stay silent, and the startup log proves the update flag arrived.
+- 💚 Everything else from v1.5.4 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.4
 

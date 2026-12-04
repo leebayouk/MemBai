@@ -31,6 +31,13 @@ namespace MemBai
         public const string ReleasesApiUrl = "https://api.github.com/repos/leebayouk/MemBai/releases/latest";
         public const string AssetName = "MemBai.exe";
 
+        // v1.5.5: the REAL reason the last check failed ("no
+        // internet", "HTTP 403: ...", ...). GetLatestRelease used
+        // to swallow every failure to a bare null, so the caller
+        // could only guess "no release info" — the tray menu and
+        // the log now show this instead.
+        public static string LastError = "";
+
         public class ReleaseInfo
         {
             public string Tag;
@@ -103,7 +110,9 @@ namespace MemBai
                 using (HttpWebResponse res = (HttpWebResponse)req.GetResponse())
                 using (StreamReader r = new StreamReader(res.GetResponseStream(), Encoding.UTF8))
                 {
-                    return ParseReleaseJson(r.ReadToEnd());
+                    ReleaseInfo rel = ParseReleaseJson(r.ReadToEnd());
+                    if (rel != null) LastError = "";
+                    return rel;
                 }
             }
             catch (WebException ex)
@@ -113,10 +122,13 @@ namespace MemBai
                 // TLS handshake failure and "no internet" looked
                 // identical, so the auto-check failure could
                 // never be diagnosed from the log.
+                // v1.5.5: also keep it in LastError, so the
+                // caller can show it in the tray menu.
                 try
                 {
                     string st = "";
                     try { HttpWebResponse r = ex.Response as HttpWebResponse; if (r != null) st = " HTTP " + (int)r.StatusCode; } catch { }
+                    LastError = "no internet" + st + ": " + ex.Message;
                     Program.LogStartup("Update check: GitHub request failed" + st + ": " + ex.Message);
                 }
                 catch { }
@@ -124,7 +136,7 @@ namespace MemBai
             }
             catch (Exception ex)
             {
-                try { Program.LogStartup("Update check: failed: " + ex.Message); } catch { }
+                try { LastError = ex.Message; Program.LogStartup("Update check: failed: " + ex.Message); } catch { }
                 return null;
             }
         }
@@ -265,6 +277,9 @@ namespace MemBai
                 // so it knows to pop its window up and show
                 // What's New — instead of possibly starting
                 // hidden in the tray with no window at all.
+                // v1.5.5: log the exact start line, so update.log
+                // proves the --updated flag was really passed.
+                sb.AppendLine("echo [%DATE% %TIME%] starting \"%TARGET%\" --updated >> \"%LOG%\"");
                 sb.AppendLine("start \"\" \"%TARGET%\" --updated");
                 sb.AppendLine("del \"%~f0\"");
                 File.WriteAllText(bat, sb.ToString(), Encoding.ASCII);

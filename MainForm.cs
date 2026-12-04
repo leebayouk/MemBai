@@ -159,12 +159,21 @@ namespace MemBai
         private string lastUpdateCheckTag = "";
         private string lastUpdateBalloonTag = "";
         private string lastUpdateBalloonDate = "";
+        // v1.5.5: the balloon throttle is now by TIME, not by
+        // day (see UpdateCheckDone) — a stashed update is
+        // re-offered every hour while it waits, not once a day.
+        private DateTime lastUpdateBalloonUtc = DateTime.MinValue;
+        private ToolStripMenuItem updateAvailableItem;
         private ToolStripMenuItem updateStatusItem;
         // v1.5.3: true when this start follows an update (the
         // --updated flag from update.bat, or the Registry flag
         // the old version set). The window must pop up then.
         private bool startAfterUpdate = false;
         private bool shownHandled = false;
+        // v1.5.5: true once the post-update pop-up has run, by
+        // EITHER path (Shown, or the Load fallback). Without
+        // this the two paths could show What's New twice.
+        private bool postUpdateHandled = false;
         // v1.5.2: what a balloon click should do. "show" opens
         // the window (the "still running" and clean-done
         // balloons); "update" opens the update prompt for the
@@ -396,7 +405,11 @@ namespace MemBai
             // started HERE, in the constructor — not in Load — so
             // it also runs when the app starts minimised to the
             // tray (Start with Windows uses --tray). First check
-            // 20 seconds after startup, then every 6 hours.
+            // 20 seconds after startup, then every 1 hour
+            // (v1.5.5: was 6 hours — a user who leaves the app
+            // in the tray must not wait half a day to hear about
+            // a new version; a failed check retries in 15
+            // minutes, see SetUpdateTimerInterval).
             updateTimer = new Timer();
             updateTimer.Interval = 20000;
             updateTimer.Tick += UpdateTimer_Tick;
@@ -1721,7 +1734,10 @@ namespace MemBai
             // flicker while the user hovers the tray icon. Needed
             // even when hidden — the tooltip IS the visible part
             // in the tray.
-            if (pctInt != lastTooltipPct)
+            // v1.5.5: while an update waits, the tooltip says so
+            // (set by RefreshUpdateAvailableItem) — do not let
+            // the % text overwrite it here.
+            if (pctInt != lastTooltipPct && pendingUpdateRel == null)
             {
                 lastTooltipPct = pctInt;
                 try
@@ -2104,34 +2120,48 @@ namespace MemBai
         // successful check stamps the day. The prompt shows at
         // most once per day per version. Every attempt and result
         // is logged to %LocalAppData%\\MemBai\\startup.log.
-        // v1.5.3: the CHECK and the PROMPT are now decoupled.
+        // v1.5.5: the CHECK and the PROMPT are now decoupled.
         // Before, a successful morning check stamped the day, so
         // a release published that afternoon was never seen until
         // tomorrow — and a FAILED check at login (network not up
         // yet) waited a full 6 hours before retrying. That is why
         // the auto-update "did not find new updates": the check
         // ran once, at the worst moment, then went quiet.
-        // Now the CHECK runs every 6 hours no matter what, a
+        // Now the CHECK runs every 1 hour no matter what (not
+        // 6 hours — a user who leaves the app in the tray must
+        // not wait half a day to hear about a new version), a
         // failed check retries in 15 minutes, and the once-a-day
         // rule applies ONLY to the prompt (see UpdateCheckDone).
         // A stashed update is offered again here, but the balloon
-        // for one version goes out at most once a day.
+        // for one version goes out at most once an hour.
+        // v1.5.5 ROOT CAUSE (the 15-minute retry never worked):
+        // the timer interval was FIXED at 6 hours, so the tick
+        // that could retry a failed check only arrived 6 hours
+        // later — the "retry in 15 minutes" branch could never
+        // fire in 15 minutes. The interval is now SET by the
+        // check result (see SetUpdateTimerInterval): 15 minutes
+        // after a failure, 1 hour after a success, 1 hour while
+        // an update waits. The spacing guards below only make
+        // sense because the interval now matches them.
         private void UpdateTimer_Tick(object sender, EventArgs e)
         {
             try
             {
                 if (updateTimer != null && updateTimer.Interval < 100000)
-                    updateTimer.Interval = 6 * 60 * 60 * 1000;
+                    SetUpdateTimerInterval(false);
                 if (pendingUpdateRel != null && !whatsNewOpen && !cleaning)
                 {
-                    string tagToday = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    if (!string.Equals(lastUpdateBalloonTag, pendingUpdateRel.Tag, StringComparison.OrdinalIgnoreCase) ||
-                        lastUpdateBalloonDate != tagToday)
+                    // An update is waiting and the user has not
+                    // taken it yet — re-offer it every hour, not
+                    // once a day. A 3-second balloon once a day
+                    // is why the user never saw v1.5.4 at all.
+                    if ((DateTime.UtcNow - lastUpdateBalloonUtc).TotalHours >= 1)
                     {
                         UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
                         pendingUpdateRel = null;
                         UpdateCheckDone(rel, false);
                     }
+                    try { RefreshUpdateAvailableItem(); } catch { }
                     return;
                 }
                 if (!Settings.AutoUpdateCheck) return;
@@ -2139,11 +2169,30 @@ namespace MemBai
                 {
                     // Failed last time (often: no network yet at
                     // login) — retry in 15 minutes, not 6 hours.
+                    // The timer interval is 15 minutes after a
+                    // failure (see SetUpdateTimerInterval), so
+                    // this tick really is 15 minutes later.
                     if ((DateTime.UtcNow - lastUpdateCheckUtc).TotalMinutes < 15) return;
                 }
                 else if (lastUpdateCheckUtc != DateTime.MinValue &&
-                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalHours < 6) return;
+                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalHours < 1) return;
                 RunAutoUpdateCheck();
+            }
+            catch { }
+        }
+
+        // v1.5.5: the timer interval follows the last result —
+        // this is what makes the retry / re-offer timing real
+        // instead of a comment. 20s first tick is set in the
+        // constructor; after that, 1 hour normally, 15 minutes
+        // after a failed check.
+        private void SetUpdateTimerInterval(bool failed)
+        {
+            try
+            {
+                if (updateTimer == null) return;
+                updateTimer.Interval = failed ? 15 * 60 * 1000 : 60 * 60 * 1000;
+                Program.LogStartup("Update check: next check in " + (failed ? "15 minutes (last check failed)" : "1 hour"));
             }
             catch { }
         }
@@ -2207,9 +2256,18 @@ namespace MemBai
                     // UpdateTimer_Tick) — not tomorrow, not in
                     // 6 hours. The reason is logged and shown in
                     // the tray menu, so the check is provable.
+                    // v1.5.5: the reason is the REAL one now
+                    // (UpdateChecker.LastError), not a guess —
+                    // GetLatestRelease used to swallow it to a
+                    // bare null. And the timer really is set to
+                    // 15 minutes (see SetUpdateTimerInterval) —
+                    // before, the 6-hour interval made the
+                    // "15-minute retry" dead code.
                     lastUpdateCheckFailed = true;
-                    if (string.IsNullOrEmpty(lastUpdateCheckError)) lastUpdateCheckError = "no release info";
+                    if (!string.IsNullOrEmpty(UpdateChecker.LastError)) lastUpdateCheckError = UpdateChecker.LastError;
+                    else if (string.IsNullOrEmpty(lastUpdateCheckError)) lastUpdateCheckError = "no release info";
                     Program.LogStartup("Update check: failed (" + lastUpdateCheckError + ") — will retry in 15 min");
+                    try { SetUpdateTimerInterval(true); } catch { }
                     try { RefreshUpdateMenuItem(); } catch { }
                     if (manual)
                         MessageBox.Show(this, "Could not check for updates (" + lastUpdateCheckError + "). Check your internet and try again.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -2217,12 +2275,13 @@ namespace MemBai
                 }
                 // A successful check stamps the day and clears
                 // the failure flag — even when there is no newer
-                // version. The 6-hour spacing is kept in
+                // version. The 1-hour spacing is kept in
                 // UpdateTimer_Tick from lastUpdateCheckUtc.
                 lastUpdateCheckFailed = false;
                 lastUpdateCheckError = "";
                 lastUpdateCheckUtc = DateTime.UtcNow;
                 lastUpdateCheckTag = rel.Tag;
+                try { SetUpdateTimerInterval(false); } catch { }
                 try { Settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } catch { }
                 try { RefreshUpdateMenuItem(); } catch { }
                 if (!UpdateChecker.IsNewer(Program.AppVersion, rel.Tag))
@@ -2281,20 +2340,43 @@ namespace MemBai
                     }
                     else
                     {
-                        // One balloon per version per day — the
-                        // timer re-offers a stashed update, but
-                        // it must not nag with a balloon every 6h.
-                        string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                        // v1.5.5 ROOT CAUSE of "cannot auto
+                        // detect": before, an update found while
+                        // hidden was delivered ONLY as one
+                        // 3-second balloon, at most once a DAY —
+                        // and the release was then stashed
+                        // silently until tomorrow. A user who
+                        // lives in the tray misses a 3-second
+                        // balloon almost every time, so the
+                        // update was found by the code and never
+                        // seen by the user. the screenshot
+                        // proves it: its track was #3A3A3A, the
+                        // pre-1.5.4 colour — v1.5.4 was released
+                        // and never reached him. Now the update
+                        // is VISIBLE and stays visible: a bold
+                        // "Update to vX.Y available" item in the
+                        // tray menu (see
+                        // RefreshUpdateAvailableItem) plus an
+                        // "update available" tray tooltip, and
+                        // the balloon is re-shown every HOUR
+                        // while the update waits (not once a
+                        // day). The once-a-day rule still applies
+                        // only to the DIALOG prompt below — the
+                        // menu item and the balloon are not the
+                        // prompt, they are how the user finds it.
                         pendingUpdateRel = rel;
-                        if (string.Equals(lastUpdateBalloonTag, rel.Tag, StringComparison.OrdinalIgnoreCase) &&
-                            lastUpdateBalloonDate == today)
+                        try { RefreshUpdateAvailableItem(); } catch { }
+                        string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                        if ((DateTime.UtcNow - lastUpdateBalloonUtc).TotalHours < 1 &&
+                            string.Equals(lastUpdateBalloonTag, rel.Tag, StringComparison.OrdinalIgnoreCase))
                         {
-                            Program.LogStartup("Update check: found " + rel.Tag + " — already ballooned today, staying quiet");
+                            Program.LogStartup("Update check: found " + rel.Tag + " — already ballooned this hour, menu item shows it");
                             return;
                         }
                         lastUpdateBalloonTag = rel.Tag;
                         lastUpdateBalloonDate = today;
-                        Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon instead of popping up");
+                        lastUpdateBalloonUtc = DateTime.UtcNow;
+                        Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon + tray menu item instead of popping up");
                         ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
                         return;
                     }
@@ -2460,6 +2542,29 @@ namespace MemBai
                 updateStatusItem = new ToolStripMenuItem("Last update check: never");
                 updateStatusItem.Enabled = false;
                 trayMenu.Items.Add(updateStatusItem);
+
+                // v1.5.5: a waiting update stays visible here.
+                // Hidden until an update is found; when it is,
+                // it is bold and clickable, so the update is
+                // one tray right-click away even if the balloon
+                // was missed. Clicking it opens the window and
+                // shows the update prompt at once.
+                updateAvailableItem = new ToolStripMenuItem("Update available");
+                updateAvailableItem.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+                updateAvailableItem.Visible = false;
+                updateAvailableItem.Click += (s, e) =>
+                {
+                    try
+                    {
+                        if (pendingUpdateRel == null) return;
+                        UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
+                        pendingUpdateRel = null;
+                        ShowWindow("tray-update-item");
+                        UpdateCheckDone(rel, false);
+                    }
+                    catch { }
+                };
+                trayMenu.Items.Add(updateAvailableItem);
 
                 var whatsNewItem = new ToolStripMenuItem("What's New");
                 whatsNewItem.Click += (s, e) => { try { ShowFromTray(false); ShowWhatsNewCurrent(); } catch { } };
@@ -2694,9 +2799,43 @@ namespace MemBai
                 {
                     UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
                     pendingUpdateRel = null;
+                    try { RefreshUpdateAvailableItem(); } catch { }
                     UpdateCheckDone(rel, false);
                     return;
                 }
+                try { RefreshUpdateAvailableItem(); } catch { }
+                // v1.5.5: opening the window also refreshes the
+                // update check when the last one is over an hour
+                // old — so a user who opens MemBai hears about a
+                // new version at once instead of waiting for the
+                // next hourly tick.
+                try
+                {
+                    if (Settings.AutoUpdateCheck && !updateCheckInFlight &&
+                        (lastUpdateCheckUtc == DateTime.MinValue ||
+                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalHours >= 1))
+                    {
+                        Program.LogStartup("Update check: window opened — last check over an hour ago, checking now");
+                        RunAutoUpdateCheck();
+                    }
+                }
+                catch { }
+                // v1.5.5: if the post-update flag is still set
+                // (Shown never ran — e.g. the form started hidden
+                // and was only now opened), clear it and show
+                // What's New now, so the update is never silent.
+                try
+                {
+                    if (Settings.ShowAfterUpdate && !postUpdateHandled)
+                    {
+                        postUpdateHandled = true;
+                        Settings.ShowAfterUpdate = false;
+                        Program.LogStartup("First show after update (via tray) — showing What's New");
+                        ShowWhatsNewOnce();
+                        return;
+                    }
+                }
+                catch { }
                 if (showWhatsNew) ShowWhatsNewOnce();
             }
             catch { }
@@ -2734,6 +2873,42 @@ namespace MemBai
                 }
                 if (s.Length > 90) s = s.Substring(0, 90);
                 updateStatusItem.Text = s;
+            }
+            catch { }
+        }
+
+        // v1.5.5: the persistent, visible home of a waiting
+        // update. A 3-second balloon is easy to miss, so a
+        // found update also stays in the tray menu as a bold
+        // item the user can click any time — and the tray
+        // tooltip says an update is waiting. This is what
+        // makes an auto-found update actually findable while
+        // the window is hidden in the tray.
+        private void RefreshUpdateAvailableItem()
+        {
+            try
+            {
+                if (updateAvailableItem == null) return;
+                if (pendingUpdateRel != null && !string.IsNullOrEmpty(pendingUpdateRel.Tag))
+                {
+                    string ver = pendingUpdateRel.Tag.StartsWith("v") ? pendingUpdateRel.Tag : "v" + pendingUpdateRel.Tag;
+                    updateAvailableItem.Text = "⬆  Update to " + ver + " available — click to update";
+                    updateAvailableItem.Visible = true;
+                }
+                else
+                {
+                    updateAvailableItem.Visible = false;
+                }
+                try
+                {
+                    if (trayIcon != null && pendingUpdateRel != null)
+                    {
+                        string tip = "MemBai — update " + pendingUpdateRel.Tag + " available";
+                        if (tip.Length > 63) tip = tip.Substring(0, 63);
+                        trayIcon.Text = tip;
+                    }
+                }
+                catch { }
             }
             catch { }
         }
@@ -2780,6 +2955,36 @@ namespace MemBai
                     WindowState = FormWindowState.Minimized;
                     ShowInTaskbar = false;
                 }
+                // v1.5.5: belt-and-braces for the post-update
+                // pop-up. Shown is the main path (see
+                // MainForm_Shown), but if the form ever starts
+                // hidden and Shown does not fire until later,
+                // this queued call still pops the window up and
+                // shows What's New on first start after an
+                // update. postUpdateHandled stops the two paths
+                // showing What's New twice.
+                try
+                {
+                    if (startAfterUpdate || Settings.ShowAfterUpdate)
+                    {
+                        BeginInvoke((Action)(() =>
+                        {
+                            try
+                            {
+                                if (postUpdateHandled) return;
+                                bool after = startAfterUpdate || Settings.ShowAfterUpdate;
+                                if (!after) return;
+                                postUpdateHandled = true;
+                                Settings.ShowAfterUpdate = false;
+                                Program.LogStartup("First start after update (via Load) — showing window + What's New");
+                                ShowWindow("post-update-load");
+                                ShowWhatsNewOnce();
+                            }
+                            catch { }
+                        }));
+                    }
+                }
+                catch { }
                 // v1.5.0: no MaybeAutoUpdateCheck() call here any
                 // more — the automatic check is a timer started
                 // in the constructor, so it runs on a tray start
@@ -2809,8 +3014,9 @@ namespace MemBai
                 // first start after the update pops up.
                 bool afterUpdate = false;
                 try { afterUpdate = startAfterUpdate; if (Settings.ShowAfterUpdate) afterUpdate = true; } catch { }
-                if (afterUpdate)
+                if (afterUpdate && !postUpdateHandled)
                 {
+                    postUpdateHandled = true;
                     try { Settings.ShowAfterUpdate = false; } catch { }
                     Program.LogStartup("First start after update — showing window + What's New");
                     ShowWindow("post-update");
