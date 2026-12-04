@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.10 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.11 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -19,17 +19,18 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.10";
-        public const string AppVersionDisplay = "v1.5.10";
+        public const string AppVersion = "1.5.11";
+        public const string AppVersionDisplay = "v1.5.11";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.10 says the same thing in the same words.
+        // for v1.5.11 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F7E2 Gauge track is back — the grey ring is back around the RAM circle, the same clear mid-grey #5C5C5C as v1.5.5, so you can see how much of the circle is still unused. The borderless gauge area from v1.5.8 stays: no border around the left card and no black panel edge.\n" +
-            "\U0001F319 Tray menu fixed — the hover when you move the mouse over an item is barely there now (a very dark grey, almost the same as the menu), not a bright highlight, and the whole menu is smaller (8pt text, tighter padding), so it takes up less space. Every item is exactly the same.\n" +
-            "Everything else from v1.5.9 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "\U0001F4DD About has more info — the About box (click the M logo) now says more about how MemBai was made: WinForms and .NET Framework 4.8, one small exe, the real memory engine, Clean Profiles, Game Mode, the live gauge and graph, and automatic updates.\n" +
+            "\U0001F5B1\uFE0F Tray menu is shorter — Clean Now, What's New, Check for updates, the last-check line and the closing note are gone from the right-click menu. It is just Show MemBai, Game Mode, About MemBai, Check for updates automatically, and Exit now. Nothing was deleted: Clean Now is still the Super Clean button, What's New is still the \"What's new\" link, and Check for updates is still the button in the header.\n" +
+            "\U0001F41B Bug fixes — the updater no longer leaves a What's New behind for an update that never installed; a stalled update download can no longer hang forever (it now times out, and the downloaded file is checked to really be a newer version); a manual update check while a What's New window is open no longer vanishes silently; and the tray tooltip no longer keeps saying \"update available\" after the update is gone.\n" +
+            "Everything else from v1.5.10 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.

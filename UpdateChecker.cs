@@ -214,6 +214,17 @@ namespace MemBai
 
         // Downloads the release exe to a temp folder. Returns the
         // full path, or null when the download fails.
+        // v1.5.11 BUG FIX: this used WebClient.DownloadFile, which
+        // has NO timeout — a stalled download hung forever on the
+        // background thread, the UI sat on "Downloading update…"
+        // with no way out, and updateCheckInFlight stayed true so
+        // no later check (manual or automatic) could ever run
+        // again until restart. Now it uses HttpWebRequest with a
+        // 30-second connect timeout and a 60-second read timeout,
+        // and it also checks the downloaded exe really is a NEWER
+        // version (FileVersionInfo) — a truncated or stale file
+        // that only passed the old "bigger than 10 KB" check can
+        // no longer be swapped in as an "update".
         public static string DownloadUpdate(ReleaseInfo rel)
         {
             try
@@ -223,13 +234,32 @@ namespace MemBai
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, AssetName);
                 EnsureTls12();
-                using (WebClient wc = new WebClient())
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(rel.DownloadUrl);
+                req.Method = "GET";
+                req.UserAgent = "MemBai";
+                req.Timeout = 30000;
+                req.ReadWriteTimeout = 60000;
+                using (HttpWebResponse res = (HttpWebResponse)req.GetResponse())
+                using (Stream src = res.GetResponseStream())
+                using (FileStream dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    wc.Headers.Add("User-Agent", "MemBai");
-                    wc.DownloadFile(rel.DownloadUrl, path);
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = src.Read(buf, 0, buf.Length)) > 0) dst.Write(buf, 0, n);
                 }
                 FileInfo fi = new FileInfo(path);
                 if (!fi.Exists || fi.Length < 10000) return null;
+                try
+                {
+                    string fv = FileVersionInfo.GetVersionInfo(path).FileVersion;
+                    if (!string.IsNullOrEmpty(fv) && !IsNewer(Program.AppVersion, fv))
+                    {
+                        Program.LogStartup("Update download rejected: downloaded exe is version " + fv + ", not newer than " + Program.AppVersion);
+                        try { File.Delete(path); } catch { }
+                        return null;
+                    }
+                }
+                catch (Exception ex) { Program.LogStartup("Update download version check skipped: " + ex.Message); }
                 return path;
             }
             catch (Exception ex) { Program.LogStartup("Update download failed: " + ex.Message); return null; }

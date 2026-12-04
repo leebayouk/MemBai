@@ -156,15 +156,11 @@ namespace MemBai
         private DateTime lastUpdateCheckUtc = DateTime.MinValue;
         private bool lastUpdateCheckFailed = false;
         private string lastUpdateCheckError = "";
-        private string lastUpdateCheckTag = "";
         private string lastUpdateBalloonTag = "";
-        private string lastUpdateBalloonDate = "";
         // v1.5.5: the balloon throttle is now by TIME, not by
         // day (see UpdateCheckDone) — a stashed update is
         // re-offered every hour while it waits, not once a day.
         private DateTime lastUpdateBalloonUtc = DateTime.MinValue;
-        private ToolStripMenuItem updateAvailableItem;
-        private ToolStripMenuItem updateStatusItem;
         // v1.5.3: true when this start follows an update (the
         // --updated flag from update.bat, or the Registry flag
         // the old version set). The window must pop up then.
@@ -210,7 +206,6 @@ namespace MemBai
         private Timer animTimer;
         private NotifyIcon trayIcon;
         private ContextMenuStrip trayMenu;
-        private ToolStripMenuItem cleanMenuItem;
         private ToolStripMenuItem gameModeMenuItem;
         private ToolStripMenuItem updateAutoItem;
         private ToolTip tip;
@@ -1407,7 +1402,6 @@ namespace MemBai
                         }
                     }
                     if (btnClean != null) btnClean.Text = MemoryCleaner.ProfileButtonText(p);
-                    if (cleanMenuItem != null) cleanMenuItem.Text = "Clean Now (" + MemoryCleaner.ProfileDisplayName(p) + ")";
                     if (p == MemoryCleaner.CleanProfile.Light)
                     {
                         if (chkWs != null) { chkWs.Checked = true; chkWs.Enabled = false; }
@@ -1764,7 +1758,7 @@ namespace MemBai
             // even when hidden — the tooltip IS the visible part
             // in the tray.
             // v1.5.5: while an update waits, the tooltip says so
-            // (set by RefreshUpdateAvailableItem) — do not let
+            // (set by RefreshUpdateTooltip) — do not let
             // the % text overwrite it here.
             if (pctInt != lastTooltipPct && pendingUpdateRel == null)
             {
@@ -1978,7 +1972,6 @@ namespace MemBai
             cleaning = true;
             MemoryCleaner.CleanProfile prof = currentProfile;
             try { btnClean.Enabled = false; } catch { }
-            try { if (cleanMenuItem != null) cleanMenuItem.Enabled = false; } catch { }
             // v1.5.0: the profile buttons and the Game Mode toggle
             // stay clickable during a clean in v1.4.0, so switching
             // profile mid-clean changed the checkboxes while the
@@ -2104,7 +2097,6 @@ namespace MemBai
                 cleaning = false;
                 try { btnClean.Enabled = true; } catch { }
                 try { btnClean.Text = MemoryCleaner.ProfileButtonText(prof); } catch { }
-                try { if (cleanMenuItem != null) cleanMenuItem.Enabled = true; } catch { }
                 try { if (profileButtons != null) foreach (Button pb in profileButtons) { if (pb != null) pb.Enabled = true; } } catch { }
                 try { if (btnGameMode != null) btnGameMode.Enabled = true; } catch { }
                 try { if (gameModeMenuItem != null) gameModeMenuItem.Enabled = true; } catch { }
@@ -2190,7 +2182,7 @@ namespace MemBai
                         pendingUpdateRel = null;
                         UpdateCheckDone(rel, false);
                     }
-                    try { RefreshUpdateAvailableItem(); } catch { }
+                    try { RefreshUpdateTooltip(); } catch { }
                     return;
                 }
                 if (!Settings.AutoUpdateCheck) return;
@@ -2328,7 +2320,7 @@ namespace MemBai
                     else if (string.IsNullOrEmpty(lastUpdateCheckError)) lastUpdateCheckError = "no release info";
                     Program.LogStartup("Update check: failed (" + lastUpdateCheckError + ") — will retry in 15 min");
                     try { SetUpdateTimerInterval(true); } catch { }
-                    try { RefreshUpdateMenuItem(); } catch { }
+                    try { RefreshUpdateTooltip(); } catch { }
                     if (manual)
                         MessageBox.Show(this, "Could not check for updates (" + lastUpdateCheckError + "). Check your internet and try again.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
@@ -2340,10 +2332,9 @@ namespace MemBai
                 lastUpdateCheckFailed = false;
                 lastUpdateCheckError = "";
                 lastUpdateCheckUtc = DateTime.UtcNow;
-                lastUpdateCheckTag = rel.Tag;
                 try { SetUpdateTimerInterval(false); } catch { }
                 try { Settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } catch { }
-                try { RefreshUpdateMenuItem(); } catch { }
+                try { RefreshUpdateTooltip(); } catch { }
                 if (!UpdateChecker.IsNewer(Program.AppVersion, rel.Tag))
                 {
                     Program.LogStartup("Update check: no update (latest " + rel.Tag + ")");
@@ -2375,8 +2366,27 @@ namespace MemBai
                 // instead of stacking two modal dialogs.
                 if (whatsNewOpen)
                 {
+                    // v1.5.11 BUG FIX: a MANUAL check that found
+                    // an update while a What's New dialog was
+                    // open used to stash the release and return
+                    // with NO feedback at all — the user clicked
+                    // "Check for updates", an update was found,
+                    // and nothing visible happened (the stash was
+                    // only re-offered up to an hour later). Now a
+                    // manual check also shows the balloon (once
+                    // an hour per version, so clicking it cannot
+                    // loop), so the user sees the update is there.
                     pendingUpdateRel = rel;
                     Program.LogStartup("Update check: dialog already open — update stashed for later");
+                    if (manual &&
+                        ((DateTime.UtcNow - lastUpdateBalloonUtc).TotalHours >= 1 ||
+                         !string.Equals(lastUpdateBalloonTag, rel.Tag, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        lastUpdateBalloonTag = rel.Tag;
+                        lastUpdateBalloonUtc = DateTime.UtcNow;
+                        try { RefreshUpdateTooltip(); } catch { }
+                        ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
+                    }
                     return;
                 }
                 // v1.5.2: NEVER yank the window out of the tray
@@ -2413,30 +2423,29 @@ namespace MemBai
                         // proves it: its track was #3A3A3A, the
                         // pre-1.5.4 colour — v1.5.4 was released
                         // and never reached him. Now the update
-                        // is VISIBLE and stays visible: a bold
-                        // "Update to vX.Y available" item in the
-                        // tray menu (see
-                        // RefreshUpdateAvailableItem) plus an
-                        // "update available" tray tooltip, and
-                        // the balloon is re-shown every HOUR
-                        // while the update waits (not once a
-                        // day). The once-a-day rule still applies
-                        // only to the DIALOG prompt below — the
-                        // menu item and the balloon are not the
-                        // prompt, they are how the user finds it.
+                        // is VISIBLE and stays visible: the tray
+                        // tooltip says "update available" (see
+                        // RefreshUpdateTooltip), the balloon is
+                        // re-shown every HOUR while the update
+                        // waits (not once a day), and opening the
+                        // window offers the update at once. The
+                        // once-a-day rule still applies only to
+                        // the DIALOG prompt below — the tooltip
+                        // and the balloon are not the prompt, they
+                        // are how the user finds it. (v1.5.11:
+                        // the bold tray-menu item is gone — the
+                        // user asked for it out of the menu.)
                         pendingUpdateRel = rel;
-                        try { RefreshUpdateAvailableItem(); } catch { }
-                        string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                        try { RefreshUpdateTooltip(); } catch { }
                         if ((DateTime.UtcNow - lastUpdateBalloonUtc).TotalHours < 1 &&
                             string.Equals(lastUpdateBalloonTag, rel.Tag, StringComparison.OrdinalIgnoreCase))
                         {
-                            Program.LogStartup("Update check: found " + rel.Tag + " — already ballooned this hour, menu item shows it");
+                            Program.LogStartup("Update check: found " + rel.Tag + " — already ballooned this hour, tooltip shows it");
                             return;
                         }
                         lastUpdateBalloonTag = rel.Tag;
-                        lastUpdateBalloonDate = today;
                         lastUpdateBalloonUtc = DateTime.UtcNow;
-                        Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon + tray menu item instead of popping up");
+                        Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon + tray tooltip instead of popping up");
                         ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
                         return;
                     }
@@ -2535,36 +2544,42 @@ namespace MemBai
                 MessageBox.Show(this, "Could not download the update. Please try again later.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            try
+            // v1.5.11 BUG FIX: the old code set PendingWhatsNew
+            // and ShowAfterUpdate BEFORE StartUpdater() ran — so
+            // when the updater could not start, the flags stayed
+            // set and the NEXT launch popped the window up and
+            // showed "What's New in vX.Y" for an update that was
+            // never installed. The flags are set only now, after
+            // the updater really started, and cleared if it did not.
+            bool updaterStarted = false;
+            try { updaterStarted = UpdateChecker.StartUpdater(path); } catch { updaterStarted = false; }
+            if (updaterStarted)
             {
-                // Remember the new version's notes, so the new app
-                // can show What's New once when it first starts.
-                Settings.PendingWhatsNew = rel.Tag;
-                Settings.PendingWhatsNewBody = rel.Body ?? "";
-                // v1.5.3: remember that the next start follows
-                // an update — the new version must pop its window
-                // up (see MainForm_Shown). A Registry flag, so it
-                // survives a reboot between update and restart.
-                Settings.ShowAfterUpdate = true;
+                try
+                {
+                    // Remember the new version's notes, so the new app
+                    // can show What's New once when it first starts.
+                    Settings.PendingWhatsNew = rel.Tag;
+                    Settings.PendingWhatsNewBody = rel.Body ?? "";
+                    // v1.5.3: remember that the next start follows
+                    // an update — the new version must pop its window
+                    // up (see MainForm_Shown). A Registry flag, so it
+                    // survives a reboot between update and restart.
+                    Settings.ShowAfterUpdate = true;
+                }
+                catch { }
+                // Real exit: update.bat waits for MemBai.exe
+                // to exit before swapping the exe in — hiding
+                // to the tray here would stall the update
+                // forever.
+                realExit = true;
+                try { Close(); } catch { }
             }
-            catch { }
-            try
+            else
             {
-                if (UpdateChecker.StartUpdater(path))
-                {
-                    // Real exit: update.bat waits for MemBai.exe
-                    // to exit before swapping the exe in — hiding
-                    // to the tray here would stall the update
-                    // forever.
-                    realExit = true;
-                    try { Close(); } catch { }
-                }
-                else
-                {
-                    MessageBox.Show(this, "Could not start the updater. The new version was downloaded to your temp folder.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                try { Settings.PendingWhatsNew = ""; Settings.PendingWhatsNewBody = ""; Settings.ShowAfterUpdate = false; } catch { }
+                MessageBox.Show(this, "Could not start the updater. The new version was downloaded to your temp folder.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            catch { }
         }
 
         // ---- Tray ----
@@ -2594,56 +2609,11 @@ namespace MemBai
                 showItem.Click += (s, e) => { try { ShowFromTray(); } catch { } };
                 trayMenu.Items.Add(showItem);
 
-                cleanMenuItem = new ToolStripMenuItem("Clean Now (Super Clean)");
-                cleanMenuItem.Click += (s, e) => { try { ShowFromTray(false); DoClean(false); } catch { } };
-                trayMenu.Items.Add(cleanMenuItem);
-
                 gameModeMenuItem = new ToolStripMenuItem("🎮 Game Mode");
                 gameModeMenuItem.CheckOnClick = true;
                 try { gameModeMenuItem.Checked = Settings.GameMode; } catch { }
                 gameModeMenuItem.Click += (s, e) => { try { SetGameMode(gameModeMenuItem.Checked, true); } catch { } };
                 trayMenu.Items.Add(gameModeMenuItem);
-
-                trayMenu.Items.Add(new ToolStripSeparator());
-
-                var updateItem = new ToolStripMenuItem("Check for updates");
-                updateItem.Click += (s, e) => { try { CheckForUpdates(true); } catch { } };
-                trayMenu.Items.Add(updateItem);
-
-                // v1.5.3: visible proof the automatic check ran.
-                // Shows the last check time and the latest version
-                // found, or the failure reason — so "it never
-                // checks" can be checked in the tray menu itself.
-                updateStatusItem = new ToolStripMenuItem("Last update check: never");
-                updateStatusItem.Enabled = false;
-                trayMenu.Items.Add(updateStatusItem);
-
-                // v1.5.5: a waiting update stays visible here.
-                // Hidden until an update is found; when it is,
-                // it is bold and clickable, so the update is
-                // one tray right-click away even if the balloon
-                // was missed. Clicking it opens the window and
-                // shows the update prompt at once.
-                updateAvailableItem = new ToolStripMenuItem("Update available");
-                updateAvailableItem.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
-                updateAvailableItem.Visible = false;
-                updateAvailableItem.Click += (s, e) =>
-                {
-                    try
-                    {
-                        if (pendingUpdateRel == null) return;
-                        UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
-                        pendingUpdateRel = null;
-                        ShowWindow("tray-update-item");
-                        UpdateCheckDone(rel, false);
-                    }
-                    catch { }
-                };
-                trayMenu.Items.Add(updateAvailableItem);
-
-                var whatsNewItem = new ToolStripMenuItem("What's New");
-                whatsNewItem.Click += (s, e) => { try { ShowFromTray(false); ShowWhatsNewCurrent(); } catch { } };
-                trayMenu.Items.Add(whatsNewItem);
 
                 var aboutItem = new ToolStripMenuItem("About MemBai");
                 aboutItem.Click += (s, e) => { try { ShowFromTray(false); ShowAbout(); } catch { } };
@@ -2657,29 +2627,23 @@ namespace MemBai
 
                 trayMenu.Items.Add(new ToolStripSeparator());
 
-                // Hint: closing the window now keeps MemBai in
-                // the tray — Exit here is the way to quit for real
-                // (Ctrl+Q does the same). Disabled, so it can never
-                // be clicked by accident.
-                var hintItem = new ToolStripMenuItem("Closing the window keeps MemBai in the tray — Exit to quit");
-                hintItem.Enabled = false;
-                trayMenu.Items.Add(hintItem);
-
                 var exitItem = new ToolStripMenuItem("Exit");
                 exitItem.Click += (s, e) => { try { realExit = true; Close(); } catch { } };
                 trayMenu.Items.Add(exitItem);
 
-                // v1.5.9: text colours for the dark menu. Every
-                // item gets the light dashboard text; the two
-                // disabled info lines are drawn muted grey by the
-                // renderer, so they stay readable on dark. The
-                // "Update available" item is green and bold so a
-                // waiting update stands out.
+                // v1.5.11: the tray menu is short now — Show MemBai,
+                // Game Mode, About MemBai, Check for updates
+                // automatically, Exit. The five removed items live
+                // on in the main window instead: Clean Now is the
+                // Super Clean button, What's New is the "What's new"
+                // link in the header, Check for updates is the
+                // button in the header, and the last-check info is
+                // in the startup log. Every item gets the light
+                // dashboard text.
                 foreach (ToolStripItem it in trayMenu.Items)
                 {
                     try { it.ForeColor = it.Enabled ? Ui.Text : Ui.Muted; } catch { }
                 }
-                try { updateAvailableItem.ForeColor = Ui.Green; } catch { }
 
                 trayIcon = new NotifyIcon();
                 try { trayIcon.Icon = this.Icon; } catch { }
@@ -2820,7 +2784,7 @@ namespace MemBai
                     }
                     catch { }
                 };
-                try { RefreshUpdateMenuItem(); } catch { }
+                try { RefreshUpdateTooltip(); } catch { }
             }
             catch { trayIcon = null; trayMenu = null; }
         }
@@ -2886,11 +2850,11 @@ namespace MemBai
                 {
                     UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
                     pendingUpdateRel = null;
-                    try { RefreshUpdateAvailableItem(); } catch { }
+                    try { RefreshUpdateTooltip(); } catch { }
                     UpdateCheckDone(rel, false);
                     return;
                 }
-                try { RefreshUpdateAvailableItem(); } catch { }
+                try { RefreshUpdateTooltip(); } catch { }
                 // v1.5.5: opening the window also refreshes the
                 // update check when the last one is over an hour
                 // old — so a user who opens MemBai hears about a
@@ -2936,66 +2900,40 @@ namespace MemBai
             try { ShowWindow("BringWindowForward"); } catch { }
         }
 
-        // v1.5.3: rewrite the tray menu's update-status line
-        // after every check — the proof the automatic check ran.
-        private void RefreshUpdateMenuItem()
+        // v1.5.11: the tray menu no longer shows update
+        // info (no "Last update check" line, no bold "Update
+        // available" item — the user asked for them out), so
+        // the TRAY TOOLTIP is now the visible home of a waiting
+        // update instead. While an update waits, the tooltip
+        // says so; when nothing waits, it goes back to the
+        // "% used • Freed X" text. BUG FIX (v1.5.11): the old
+        // code only rewrote the tooltip when the rounded %
+        // changed, so once an update was declined the stale
+        // "update available" tooltip could sit there forever
+        // on a steady % — this method restores the % text
+        // every time it is called with nothing pending.
+        private void RefreshUpdateTooltip()
         {
             try
             {
-                if (updateStatusItem == null) return;
-                string s;
-                if (lastUpdateCheckFailed)
-                {
-                    string why = string.IsNullOrEmpty(lastUpdateCheckError) ? "no connection" : lastUpdateCheckError;
-                    s = "Last update check: failed — " + why;
-                }
-                else if (lastUpdateCheckUtc == DateTime.MinValue)
-                {
-                    s = "Last update check: never";
-                }
-                else
-                {
-                    s = "Last update check: " + lastUpdateCheckUtc.ToLocalTime().ToString("HH:mm") + "  •  Latest: " +
-                        (string.IsNullOrEmpty(lastUpdateCheckTag) ? "?" : lastUpdateCheckTag);
-                }
-                if (s.Length > 90) s = s.Substring(0, 90);
-                updateStatusItem.Text = s;
-            }
-            catch { }
-        }
-
-        // v1.5.5: the persistent, visible home of a waiting
-        // update. A 3-second balloon is easy to miss, so a
-        // found update also stays in the tray menu as a bold
-        // item the user can click any time — and the tray
-        // tooltip says an update is waiting. This is what
-        // makes an auto-found update actually findable while
-        // the window is hidden in the tray.
-        private void RefreshUpdateAvailableItem()
-        {
-            try
-            {
-                if (updateAvailableItem == null) return;
+                if (trayIcon == null) return;
+                string tip;
                 if (pendingUpdateRel != null && !string.IsNullOrEmpty(pendingUpdateRel.Tag))
                 {
                     string ver = pendingUpdateRel.Tag.StartsWith("v") ? pendingUpdateRel.Tag : "v" + pendingUpdateRel.Tag;
-                    updateAvailableItem.Text = "⬆  Update to " + ver + " available — click to update";
-                    updateAvailableItem.Visible = true;
+                    tip = "MemBai — update " + ver + " available";
+                }
+                else if (lastTooltipPct >= 0)
+                {
+                    tip = "MemBai — " + lastTooltipPct + "% used";
+                    if (!string.IsNullOrEmpty(lastFreedText)) tip += "  •  Freed " + lastFreedText;
                 }
                 else
                 {
-                    updateAvailableItem.Visible = false;
+                    tip = "MemBai — click to open";
                 }
-                try
-                {
-                    if (trayIcon != null && pendingUpdateRel != null)
-                    {
-                        string tip = "MemBai — update " + pendingUpdateRel.Tag + " available";
-                        if (tip.Length > 63) tip = tip.Substring(0, 63);
-                        trayIcon.Text = tip;
-                    }
-                }
-                catch { }
+                if (tip.Length > 63) tip = tip.Substring(0, 63);
+                trayIcon.Text = tip;
             }
             catch { }
         }

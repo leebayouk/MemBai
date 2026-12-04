@@ -31,9 +31,9 @@ namespace MemBai
             Font = new Font("Segoe UI", 9);
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterParent;
-            Size = new Size(480, 500);
-            MinimumSize = new Size(480, 500);
-            MaximumSize = new Size(480, 500);
+            Size = new Size(480, 572);
+            MinimumSize = new Size(480, 572);
+            MaximumSize = new Size(480, 572);
             ShowInTaskbar = false;
             KeyPreview = true;
             try { DoubleBuffered = true; } catch { }
@@ -109,16 +109,19 @@ namespace MemBai
             Controls.Add(lblHow);
 
             var lblBody = new Label();
-            lblBody.Text = "Built in WinForms with .NET Framework 4.8 — one small exe, about 110 KB, nothing to install.\r\n" +
+            lblBody.Text = "Built in WinForms with .NET Framework 4.8 — one small exe, about 130 KB, nothing to install.\r\n" +
                 "A real memory engine: it trims working sets, clears the file cache, and flushes the standby and modified lists.\r\n" +
-                "A live RAM gauge and 60-second graph, Super Clean, Game Mode, and automatic updates from GitHub Releases.";
+                "Clean Profiles let you pick Light, Standard or Super Clean, and Game Mode cleans once, then pauses auto-clean while a game is fullscreen.\r\n" +
+                "A live RAM gauge and 60-second graph, top memory hogs, clean history, minimize to tray, and automatic updates from GitHub Releases.";
             lblBody.Font = new Font("Segoe UI", 10);
             lblBody.ForeColor = Ui.Text;
             lblBody.AutoSize = false;
-            // 3 lines of text, each wrapping to ~2 lines at 10pt in
-            // 400px — 6 lines total, ~96px, so the label is 96px
-            // tall and nothing below it can overlap it.
-            lblBody.Bounds = new Rectangle(40, 296, 400, 96);
+            // 4 lines of text, each wrapping to 2-3 lines at 10pt in
+            // 400px — 10 lines total, ~160px, so the label is 160px
+            // tall and nothing below it can overlap it. (Measured
+            // with a word-wrap check: 2+2+3+3 lines. A 128px label
+            // would have clipped the last two lines.)
+            lblBody.Bounds = new Rectangle(40, 296, 400, 160);
             Controls.Add(lblBody);
 
             // ---- Project link ----
@@ -130,14 +133,14 @@ namespace MemBai
             lnkRepo.VisitedLinkColor = Ui.Accent;
             lnkRepo.LinkBehavior = LinkBehavior.HoverUnderline;
             lnkRepo.AutoSize = true;
-            lnkRepo.Location = new Point((480 - lnkRepo.PreferredWidth) / 2, 400);
+            lnkRepo.Location = new Point((480 - lnkRepo.PreferredWidth) / 2, 472);
             lnkRepo.LinkClicked += (s, e) =>
             {
                 try { Process.Start("https://github.com/leebayouk/MemBai"); } catch { }
             };
             Controls.Add(lnkRepo);
 
-            AddCentredLabel("Thank you for using MemBai!", new Font("Segoe UI", 10), Ui.Muted, 426, 18);
+            AddCentredLabel("Thank you for using MemBai!", new Font("Segoe UI", 10), Ui.Muted, 498, 18);
 
             // ---- Close button, centred at the bottom ----
             var btnClose = new Button();
@@ -149,7 +152,7 @@ namespace MemBai
             btnClose.FlatAppearance.BorderSize = 0;
             btnClose.FlatAppearance.MouseOverBackColor = Ui.AccentDark;
             btnClose.Size = new Size(100, 36);
-            btnClose.Location = new Point(190, 452);
+            btnClose.Location = new Point(190, 524);
             btnClose.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(btnClose);
 
