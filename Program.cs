@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.3 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.4 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -19,18 +19,16 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.3";
-        public const string AppVersionDisplay = "v1.5.3";
+        public const string AppVersion = "1.5.4";
+        public const string AppVersionDisplay = "v1.5.4";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.3 says the same thing in the same words.
+        // for v1.5.4 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F5B1\U0000FE0F Tray right-click really fixed — right-clicking the tray icon while the app is closed to the tray now only shows the tray menu, and the window stays hidden. The real causes were found this time: the \"still running\" balloon popped up when the app closed, and right-clicking the icon dismissed that balloon — which opened the window. That balloon is gone now, and the menu closing re-hides the window if it was hidden before. Left-click still toggles, double-click still opens it at once.\n" +
-            "\U0001F504 Automatic updates really fixed — the app checks by itself now: a failed check retries in 15 minutes instead of waiting 6 hours, and the check runs every 6 hours even after a morning check found nothing, so an update published later that day is found the same day. The tray menu now shows when the last check ran and what it found. When an update is found while hidden, it shows one balloon a day — click it to update.\n" +
-            "\U0001FA9F Window pops up after an update — when an update finishes, the new version now always opens its window and shows What's New once, even if it would otherwise start hidden in the tray.\n" +
-            "Everything else from v1.5.2 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "\U0001F7E2 Gauge ring fixed — the black line beside the RAM circle is gone. The ring is one smooth circle now: the track is drawn as a closed ellipse (the old full-circle arc left a thin black seam at 3 o'clock, right where the green arc ends), and the track is a softer grey instead of near-black, so it reads as part of the gauge. The glow at the ends of the green arc is rounded now too, so there is no hard step where the arc meets the track.\n" +
+            "Everything else from v1.5.3 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.

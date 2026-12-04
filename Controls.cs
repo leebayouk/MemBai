@@ -108,7 +108,13 @@ namespace MemBai
         private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
         private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
         private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
-        private static readonly Pen TrackPen = new Pen(Ui.Border, 13);
+        // v1.5.4: the track pen is a soft grey (#404040) with
+        // round caps — the old track used Ui.Border (#3A3A3A),
+        // barely lighter than the card (#252525), so the unused
+        // part of the ring read as a thick BLACK line beside the
+        // green arc. #404040 is clearly a grey ring, still dark
+        // enough to contrast with the green/orange/red arc.
+        private static readonly Pen TrackPen = new Pen(Color.FromArgb(0x40, 0x40, 0x40), 13) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
         private static SolidBrush BrushFor(Color c)
         {
@@ -142,23 +148,42 @@ namespace MemBai
             int y = (Height - size) / 2;
             Rectangle ring = new Rectangle(x, y, size, size);
 
-            g.DrawArc(TrackPen, ring, 0, 360);
+            // v1.5.4: the track is a closed ELLIPSE, not a 0-360
+            // arc. DrawArc with a 360 sweep does not join cleanly
+            // in GDI+ — it leaves a hairline seam at angle 0 (3
+            // o'clock, right side), where the card background
+            // shows through the ring as a thin black line. At
+            // 26% the green arc ends at ~3.6 degrees, right next
+            // to that seam, so the black line sat beside the end
+            // of the green arc. An ellipse has no start/end, so
+            // no seam. The ring is one smooth circle now.
+            g.DrawEllipse(TrackPen, ring);
             Color c = Ui.ForPercent(Percent);
             float sweep = (float)(Percent * 3.6);
             if (sweep > 0.5f)
             {
                 // Subtle outer glow in the gauge colour, drawn
                 // first so the crisp arc sits on top of it.
+                // v1.5.4: round caps — the old flat caps ended
+                // abruptly at the arc ends, a hard step between
+                // the glow-covered track and the bare track.
                 using (Pen glow = new Pen(Color.FromArgb(50, c), 19))
                 {
-                    g.DrawArc(glow, ring, -90, sweep);
+                    glow.StartCap = LineCap.Round;
+                    glow.EndCap = LineCap.Round;
+                    if (sweep >= 359.5f) g.DrawEllipse(glow, ring);
+                    else g.DrawArc(glow, ring, -90, sweep);
                 }
             }
             using (Pen arc = new Pen(c, 13))
             {
                 arc.StartCap = LineCap.Round;
                 arc.EndCap = LineCap.Round;
-                if (sweep > 0.5f) g.DrawArc(arc, ring, -90, sweep);
+                // v1.5.4: at 100% draw the arc as a closed
+                // ellipse too, so the coloured ring has no 360
+                // seam either.
+                if (sweep > 0.5f && sweep >= 359.5f) g.DrawEllipse(arc, ring);
+                else if (sweep > 0.5f) g.DrawArc(arc, ring, -90, sweep);
             }
 
             // Centred text in fixed bands around the centre, so the

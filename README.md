@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.3:** 🖱️ **Tray right-click really fixed!** — the window stays hidden now. Plus: automatic updates really fixed, and the window pops up after an update! 🔄🪟
+> ✨ **New in v1.5.4:** 🟢 **Gauge ring fixed!** — the black line beside the RAM circle is gone. The ring is one smooth circle now.
 
 ---
 
@@ -89,6 +89,11 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ---
 
+## 🆕 What's New in v1.5.4
+
+- 🟢 **Gauge ring fixed!** — the black line beside the RAM circle is gone. The ring is one smooth circle now: the track is drawn as a closed ellipse (the old full-circle arc left a thin black seam at 3 o'clock, right where the green arc ends), and the track is a softer grey instead of near-black, so it reads as part of the gauge. The glow at the ends of the green arc is rounded now too, so there is no hard step where the arc meets the track. The % logic, the numbers and the green / orange / red status colours are all unchanged.
+- 💚 Everything else from v1.5.3 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## 🆕 What's New in v1.5.3
 
 - 🖱️ **Tray right-click really fixed!** — right-clicking the tray icon while the app is closed to the tray now only shows the tray menu, and the window stays hidden. The real causes were found this time: the "still running" balloon popped up when the app closed, and right-clicking the icon dismissed that balloon — which opened the window. That balloon is gone now, and the menu closing puts the window back to hidden. Left-click still toggles, double-click still opens it at once.
@@ -161,6 +166,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.4** — Gauge ring fixed, the black line beside the RAM circle is gone. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.3** — Tray right-click really fixed, automatic updates really fixed, window pops up after an update. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.2** — Tray right-click fixed, lighter in the tray, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.1** — About MemBai (click the green M logo to meet the makers). See [CHANGELOG.md](CHANGELOG.md).

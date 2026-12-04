@@ -3,6 +3,11 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.5.4
+
+- 🟢 Gauge ring fixed — the black line beside the RAM circle is gone. The cause, found in `GaugePanel.OnPaint` (`Controls.cs`): the track was drawn with `DrawArc(TrackPen, ring, 0, 360)` — a full-circle arc does not join cleanly in GDI+, it leaves a hairline seam at angle 0 (3 o'clock, right side), where the card background shows through the ring as a thin black line. At 26% the green arc ends at ~3.6 degrees, right next to that seam, so the black line sat beside the end of the green arc. The track is now drawn as a closed ellipse (`DrawEllipse`), which has no start/end and no seam. The track colour is also softer now (#404040 instead of the near-black #3A3A3A, barely lighter than the #252525 card), so the unused part of the ring reads as a grey track, not a black line. The glow pen at the arc ends now has round caps (it had flat caps, a hard step where the glow met the bare track), and at 100% the coloured arc is drawn as a closed ellipse too, so it has no 360 seam either. The % logic, the GB numbers, the green / orange / red status colours and the layout are all unchanged — this is a paint-only fix.
+- Everything else from v1.5.3 is unchanged: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.3
 
 - 🖱️ Tray right-click really fixed — right-clicking the tray icon while the app is closed to the tray now only shows the tray menu, and the window stays hidden. The real causes, found by reading every path that can show the window: (1) closing to the tray popped up a "still running" balloon, and right-clicking the tray icon dismissed that balloon — which fired BalloonTipClicked and opened the window; that balloon is gone now, and balloon clicks are ignored for 1 second after a right-click or while the menu is open. (2) When the tray menu closes, the window is put back to hidden if it was hidden before the menu opened. (3) All window shows now go through one logged method, so the startup log proves what opened the window. The 220ms click debounce timer stays — it was not the bug. Left-click still toggles, double-click still opens at once.
