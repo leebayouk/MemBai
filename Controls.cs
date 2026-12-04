@@ -15,7 +15,14 @@ namespace MemBai
     // GamesBai WinForms launcher. There is no Mica in WinForms,
     // so the cards are dark solid colours.
 
-    internal static class Theme
+    // Colours for the MemBai dashboard. v1.5.0: the 5 colour
+    // themes were removed — MemBai is green only now, simpler
+    // and lighter. Accent is always the green #22C55E.
+    // The gauge ring and tray icon keep their green / orange /
+    // red status colours (ForPercent) — those warn about high
+    // RAM, they are not themes. Old saved theme values in the
+    // Registry are simply never read any more.
+    internal static class Ui
     {
         public static readonly Color Bg = Color.FromArgb(0x1E, 0x1E, 0x1E);
         public static readonly Color Card = Color.FromArgb(0x25, 0x25, 0x25);
@@ -28,68 +35,13 @@ namespace MemBai
         public static readonly Color Orange = Color.FromArgb(0xF5, 0x9E, 0x0B);
         public static readonly Color Red = Color.FromArgb(0xEF, 0x44, 0x44);
         public static readonly Color Blue = Color.FromArgb(0x3B, 0x82, 0xF6);
-
-        // ---- Themes (v1.2.1): same 5 themes as the GamesBai
-        // Launcher — Green, Purple, Blue, Red, Gold. Only the
-        // ACCENT changes; the dark background and cards stay the
-        // same for every theme. Green is the default.
-        // The accent colours match the GamesBai theme colours
-        // (Green is MemBai's own #22C55E green).
-        public static readonly string[] ThemeNames =
-            new string[] { "Green", "Purple", "Blue", "Red", "Gold" };
-        public static string CurrentName = "Green";
-
-        public static Color Accent { get { return AccentFor(CurrentName); } }
-        public static Color AccentDark { get { return AccentDarkFor(CurrentName); } }
-        // Text that sits ON the accent colour (Clean button, logo
-        // letter): white on every theme except Gold, where black
-        // reads much better on the yellow.
-        public static Color AccentText { get { return CurrentName == "Gold" ? Color.Black : Color.White; } }
-
-        public static Color AccentFor(string name)
-        {
-            if (name == "Purple") return Color.FromArgb(0xA8, 0x55, 0xF7);
-            if (name == "Blue") return Color.FromArgb(0x3B, 0x82, 0xF6);
-            if (name == "Red") return Color.FromArgb(0xEF, 0x44, 0x44);
-            if (name == "Gold") return Color.FromArgb(0xEA, 0xB3, 0x08);
-            return Green;
-        }
-
-        public static Color AccentDarkFor(string name)
-        {
-            if (name == "Purple") return Color.FromArgb(0x93, 0x33, 0xEA);
-            if (name == "Blue") return Color.FromArgb(0x25, 0x63, 0xEB);
-            if (name == "Red") return Color.FromArgb(0xDC, 0x26, 0x26);
-            if (name == "Gold") return Color.FromArgb(0xCA, 0x8A, 0x04);
-            return GreenDark;
-        }
-
-        public static bool IsThemeName(string name)
-        {
-            foreach (string n in ThemeNames)
-            {
-                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return true;
-            }
-            return false;
-        }
-
-        public static void Set(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return;
-            foreach (string n in ThemeNames)
-            {
-                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    CurrentName = n;
-                    return;
-                }
-            }
-        }
+        public static readonly Color Accent = Green;
+        public static readonly Color AccentDark = GreenDark;
+        public static readonly Color AccentText = Color.White;
 
         // Status colour for the gauge ring and the Used bar: green
-        // under 75%, orange 75-85%, red over 85%. This is NOT the
-        // theme accent — it warns about high RAM, so it stays the
-        // same in every theme.
+        // under 75%, orange 75-85%, red over 85%. This is NOT a
+        // theme accent — it warns about high RAM.
         public static Color ForPercent(double pct)
         {
             if (pct > 85) return Red;
@@ -102,6 +54,10 @@ namespace MemBai
     // fill plus a 1px square border. No rounded path anywhere.
     internal class SquarePanel : Panel
     {
+        // v1.5.0: the border pen is cached — every card repaint
+        // used to allocate a new Pen.
+        private static readonly Pen BorderPen = new Pen(Ui.Border, 1);
+
         public SquarePanel()
         {
             DoubleBuffered = true;
@@ -121,10 +77,7 @@ namespace MemBai
             {
                 g.FillRectangle(brush, 0, 0, Width, Height);
             }
-            using (Pen pen = new Pen(Theme.Border, 1))
-            {
-                g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
-            }
+            g.DrawRectangle(BorderPen, 0, 0, Width - 1, Height - 1);
             base.OnPaint(e);
         }
     }
@@ -138,6 +91,31 @@ namespace MemBai
     {
         public double Percent = 0;
         public string GbText = "";
+
+        // v1.5.0: fonts, brushes and the track pen are cached —
+        // the gauge repaints up to 20x a second while it animates,
+        // and creating 3 Fonts + 3 brushes per paint was pure
+        // garbage. These live for the life of the app. The arc
+        // and glow pens still vary with the status colour, so
+        // they are created per paint (2 objects, not 8).
+        private static readonly Font PctFont = new Font("Segoe UI", 28, FontStyle.Bold);
+        private static readonly Font GbFont = new Font("Segoe UI", 10);
+        private static readonly Font StatusFont = new Font("Segoe UI", 9);
+        private static readonly StringFormat CentreFormat = new StringFormat() { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        private static readonly SolidBrush CardBrush = new SolidBrush(Ui.Card);
+        private static readonly SolidBrush TextBrush = new SolidBrush(Ui.Text);
+        private static readonly SolidBrush MutedBrush = new SolidBrush(Ui.Muted);
+        private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
+        private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
+        private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
+        private static readonly Pen TrackPen = new Pen(Ui.Border, 13);
+
+        private static SolidBrush BrushFor(Color c)
+        {
+            if (c == Ui.Red) return RedBrush;
+            if (c == Ui.Orange) return OrangeBrush;
+            return GreenBrush;
+        }
 
         public GaugePanel()
         {
@@ -156,10 +134,7 @@ namespace MemBai
 
             // Square background fill — never leave the panel
             // unpainted (that was the black square in v1.0).
-            using (SolidBrush bg = new SolidBrush(BackColor))
-            {
-                g.FillRectangle(bg, 0, 0, Width, Height);
-            }
+            g.FillRectangle(CardBrush, 0, 0, Width, Height);
 
             int size = Math.Min(Width, Height) - 16;
             if (size < 40) return;
@@ -167,11 +142,8 @@ namespace MemBai
             int y = (Height - size) / 2;
             Rectangle ring = new Rectangle(x, y, size, size);
 
-            using (Pen track = new Pen(Theme.Border, 13))
-            {
-                g.DrawArc(track, ring, 0, 360);
-            }
-            Color c = Theme.ForPercent(Percent);
+            g.DrawArc(TrackPen, ring, 0, 360);
+            Color c = Ui.ForPercent(Percent);
             float sweep = (float)(Percent * 3.6);
             if (sweep > 0.5f)
             {
@@ -191,31 +163,15 @@ namespace MemBai
 
             // Centred text in fixed bands around the centre, so the
             // % / GB / status lines can never drift left or right.
-            using (StringFormat centre = new StringFormat())
+            // (Fonts and brushes are cached statics now, see above.)
+            string pct = ((int)Math.Round(Percent)).ToString() + "%";
+            g.DrawString(pct, PctFont, TextBrush, new RectangleF(0, Height / 2 - 36, Width, 40), CentreFormat);
+            if (!string.IsNullOrEmpty(GbText))
             {
-                centre.Alignment = StringAlignment.Center;
-                centre.LineAlignment = StringAlignment.Center;
-                string pct = ((int)Math.Round(Percent)).ToString() + "%";
-                using (Font f = new Font("Segoe UI", 28, FontStyle.Bold))
-                using (SolidBrush b = new SolidBrush(Theme.Text))
-                {
-                    g.DrawString(pct, f, b, new RectangleF(0, Height / 2 - 36, Width, 40), centre);
-                }
-                if (!string.IsNullOrEmpty(GbText))
-                {
-                    using (Font f = new Font("Segoe UI", 10))
-                    using (SolidBrush b = new SolidBrush(Theme.Muted))
-                    {
-                        g.DrawString(GbText, f, b, new RectangleF(0, Height / 2 + 10, Width, 18), centre);
-                    }
-                }
-                using (Font f = new Font("Segoe UI", 9))
-                using (SolidBrush b = new SolidBrush(c))
-                {
-                    string status = Percent > 85 ? "Very high" : Percent > 75 ? "High" : "Normal";
-                    g.DrawString(status, f, b, new RectangleF(0, Height / 2 + 30, Width, 16), centre);
-                }
+                g.DrawString(GbText, GbFont, MutedBrush, new RectangleF(0, Height / 2 + 10, Width, 18), CentreFormat);
             }
+            string status = Percent > 85 ? "Very high" : Percent > 75 ? "High" : "Normal";
+            g.DrawString(status, StatusFont, BrushFor(c), new RectangleF(0, Height / 2 + 30, Width, 16), CentreFormat);
         }
     }
 
@@ -233,6 +189,18 @@ namespace MemBai
     {
         public List<double> History = new List<double>();
 
+        // v1.5.0: cached — the graph repaints every second and
+        // used to allocate a Font, a brush and a grid pen per
+        // paint. The gradient brush still varies with the plot
+        // rectangle, so it is created per paint (1 object).
+        private static readonly Font SmallFont = new Font("Segoe UI", 8);
+        private static readonly SolidBrush CardBrush = new SolidBrush(Ui.Card);
+        private static readonly SolidBrush MutedBrush = new SolidBrush(Ui.Muted);
+        private static readonly SolidBrush AccentBrush = new SolidBrush(Ui.Green);
+        private static readonly Pen BorderPen = new Pen(Ui.Border, 1);
+        private static readonly Pen GridPen = new Pen(Color.FromArgb(0x33, 0x33, 0x33), 1);
+        private static readonly Pen LinePen = new Pen(Ui.Green, 2);
+
         public GraphPanel()
         {
             DoubleBuffered = true;
@@ -249,27 +217,18 @@ namespace MemBai
 
             // Square background fill + 1px border (v1.0 drew a
             // rounded path here and left the corners unpainted).
-            using (SolidBrush bg = new SolidBrush(BackColor))
-            {
-                g.FillRectangle(bg, 0, 0, Width, Height);
-            }
-            using (Pen border = new Pen(Theme.Border, 1))
-            {
-                g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-            }
+            g.FillRectangle(CardBrush, 0, 0, Width, Height);
+            g.DrawRectangle(BorderPen, 0, 0, Width - 1, Height - 1);
 
             int padL = 8, padR = 8, padT = 8, padB = 18;
             int w = Width - padL - padR;
             int h = Height - padT - padB;
             if (w < 10 || h < 10) return;
 
-            using (Pen grid = new Pen(Color.FromArgb(0x33, 0x33, 0x33), 1))
+            for (int i = 1; i <= 3; i++)
             {
-                for (int i = 1; i <= 3; i++)
-                {
-                    int gy = padT + h * i / 4;
-                    g.DrawLine(grid, padL, gy, padL + w, gy);
-                }
+                int gy = padT + h * i / 4;
+                g.DrawLine(GridPen, padL, gy, padL + w, gy);
             }
 
             int count = (History == null) ? 0 : History.Count;
@@ -279,7 +238,7 @@ namespace MemBai
             {
                 // Nothing sampled yet: flat dashed line at 0% so
                 // the panel is never empty black.
-                using (Pen dashed = new Pen(Theme.Muted, 1))
+                using (Pen dashed = new Pen(Ui.Muted, 1))
                 {
                     dashed.DashStyle = DashStyle.Dash;
                     g.DrawLine(dashed, padL, baseY, padL + w, baseY);
@@ -295,14 +254,8 @@ namespace MemBai
                 float py = padT + (float)(h * (1.0 - pct / 100.0));
                 float x0 = padL + w - 40;
                 if (x0 < padL) x0 = padL;
-                using (Pen line = new Pen(Theme.Accent, 2))
-                {
-                    g.DrawLine(line, x0, py, padL + w, py);
-                }
-                using (SolidBrush dot = new SolidBrush(Theme.Accent))
-                {
-                    g.FillEllipse(dot, padL + w - 3, py - 3, 6, 6);
-                }
+                g.DrawLine(LinePen, x0, py, padL + w, py);
+                g.FillEllipse(AccentBrush, padL + w - 3, py - 3, 6, 6);
             }
             else
             {
@@ -324,9 +277,9 @@ namespace MemBai
                     area.AddLine(pts[pts.Length - 1], new PointF(pts[pts.Length - 1].X, baseY));
                     area.AddLine(new PointF(pts[pts.Length - 1].X, baseY), new PointF(pts[0].X, baseY));
                     area.CloseFigure();
-                    // Gradient fill: solid accent at the top, fading
+                    // Gradient fill: solid green at the top, fading
                     // to transparent at the bottom of the plot.
-                    Color ac = Theme.Accent;
+                    Color ac = Ui.Green;
                     using (LinearGradientBrush fill = new LinearGradientBrush(
                         new Rectangle(padL, padT, w, h),
                         Color.FromArgb(80, ac.R, ac.G, ac.B),
@@ -336,26 +289,16 @@ namespace MemBai
                         g.FillPath(fill, area);
                     }
                 }
-                using (Pen line = new Pen(Theme.Accent, 2))
-                {
-                    g.DrawLines(line, pts);
-                }
+                g.DrawLines(LinePen, pts);
 
                 PointF last = pts[pts.Length - 1];
-                using (SolidBrush dot = new SolidBrush(Theme.Accent))
-                {
-                    g.FillEllipse(dot, last.X - 3, last.Y - 3, 6, 6);
-                }
+                g.FillEllipse(AccentBrush, last.X - 3, last.Y - 3, 6, 6);
             }
 
-            using (Font f = new Font("Segoe UI", 8))
-            using (SolidBrush b = new SolidBrush(Theme.Muted))
-            {
-                g.DrawString("60s ago", f, b, padL, Height - 15);
-                string now = "Now";
-                SizeF s = g.MeasureString(now, f);
-                g.DrawString(now, f, b, Width - padR - s.Width, Height - 15);
-            }
+            g.DrawString("60s ago", SmallFont, MutedBrush, padL, Height - 15);
+            string now = "Now";
+            SizeF s = g.MeasureString(now, SmallFont);
+            g.DrawString(now, SmallFont, MutedBrush, Width - padR - s.Width, Height - 15);
         }
     }
 
@@ -369,11 +312,22 @@ namespace MemBai
     // icon handles leak.
     internal static class TrayIconFactory
     {
-        public static Icon Create(Color statusColor)
+        // v1.5.0: the 32x32 bitmap is drawn ONCE per status colour
+        // and cached — the old code redrew the bitmap and created
+        // a Font on every tray-icon change. Create() still returns
+        // a fresh Icon each time (GetHicon + Clone), so the caller
+        // keeps owning — and disposing — the Icon it is given.
+        // The cached bitmaps are never disposed (app lifetime).
+        private static readonly Bitmap[] cachedBitmaps = new Bitmap[3];
+        private static readonly object cacheLock = new object();
+
+        private static Bitmap BitmapFor(Color statusColor)
         {
-            Bitmap bmp = new Bitmap(32, 32);
-            try
+            int idx = statusColor == Ui.Red ? 2 : statusColor == Ui.Orange ? 1 : 0;
+            lock (cacheLock)
             {
+                if (cachedBitmaps[idx] != null) return cachedBitmaps[idx];
+                Bitmap bmp = new Bitmap(32, 32);
                 using (Graphics g = Graphics.FromImage(bmp))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -383,34 +337,38 @@ namespace MemBai
                         g.FillRectangle(bg, 0, 0, 32, 32);
                     }
                     using (Font f = new Font("Segoe UI", 20, FontStyle.Bold))
-                    using (SolidBrush b = new SolidBrush(Color.White))
+                    using (SolidBrush br = new SolidBrush(Color.White))
                     using (StringFormat centre = new StringFormat())
                     {
                         centre.Alignment = StringAlignment.Center;
                         centre.LineAlignment = StringAlignment.Center;
-                        g.DrawString("M", f, b, new RectangleF(0, 0, 32, 32), centre);
+                        g.DrawString("M", f, br, new RectangleF(0, 0, 32, 32), centre);
                     }
                 }
-                IntPtr h = bmp.GetHicon();
-                try
-                {
-                    // Clone it, so the original handle can be
-                    // destroyed right away and the Icon owns its
-                    // own copy.
-                    return (Icon)Icon.FromHandle(h).Clone();
-                }
-                finally
-                {
-                    try { DestroyIcon(h); } catch { }
-                }
+                cachedBitmaps[idx] = bmp;
+                return bmp;
+            }
+        }
+
+        public static Icon Create(Color statusColor)
+        {
+            Bitmap bmp = BitmapFor(statusColor);
+            IntPtr h = bmp.GetHicon();
+            try
+            {
+                // Clone it, so the original handle can be
+                // destroyed right away and the Icon owns its
+                // own copy.
+                return (Icon)Icon.FromHandle(h).Clone();
             }
             finally
             {
-                try { bmp.Dispose(); } catch { }
+                try { DestroyIcon(h); } catch { }
             }
         }
 
         [DllImport("user32.dll")]
         private static extern bool DestroyIcon(IntPtr hIcon);
     }
+
 }

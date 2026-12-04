@@ -1,4 +1,4 @@
-MemBai v1.4.0 (WinForms) — how to build and release
+MemBai v1.5.0 (WinForms) — how to build and release
 ==================================================
 
 The easy way: GitHub cloud build
@@ -30,8 +30,8 @@ Notes
 How to release a new version (so the auto-updater finds it)
 -----------------------------------------------------------
 1. Bump the version in ONE place each:
-   - Program.cs: AppVersion ("1.4.0") and AppVersionDisplay ("v1.4")
-   - MemBai.csproj: <Version>1.4.0</Version>
+   - Program.cs: AppVersion ("1.5.0") and AppVersionDisplay ("v1.4")
+   - MemBai.csproj: <Version>1.5.0</Version>
 2. Write what changed in release-notes.md (this text is what the
    app shows in its What's New window) and add the same entry to
    CHANGELOG.md.

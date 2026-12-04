@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.3.0 (WinForms) — the main window. Dark theme, same
+    // MemBai v1.5.0 (WinForms) — the main window. Dark, same
     // dashboard as the WinUI version: big RAM gauge on the left,
     // Used / Free / Standby / Cached cards, a live 60-second
     // graph, top memory hogs and a Super Clean button.
@@ -31,14 +31,20 @@ namespace MemBai
     //     the smaller main window replaces it. No more second
     //     window, header button, tray item or Ctrl+M for it.
     //
-    // v1.2.1 changes:
-    //   - THEMES: same 5 themes as the GamesBai Launcher — Green,
-    //     Purple, Blue, Red, Gold. Five square swatches in the
-    //     bottom bar; clicking one repaints the whole window at
-    //     once (logo, Clean button, Freed text, graph, standby
-    //     bar, links, What's New buttons). Saved in the Registry.
-    //     The gauge ring keeps its status colours (green / orange
-    //     / red by RAM level) so it still warns about high RAM.
+    // v1.5.0 changes:
+    //   - COLOUR THEMES REMOVED: the 5 themes from v1.2.1 are
+    //     gone — MemBai is green only now, simpler and lighter.
+    //     Old saved theme values in the Registry are ignored.
+    //     The gauge ring and tray icon keep their green / orange
+    //     / red status colours (those warn about high RAM).
+    //   - AUTOMATIC UPDATE CHECK FIXED: see the update section
+    //     below — the old check never ran on a tray start and a
+    //     failed check used up the whole day.
+    //   - OPTIMISED: cached fonts/brushes in the paint code,
+    //     cached page size and admin check, cached stat bars,
+    //     hogs list skipped while hidden in the tray, settings
+    //     no longer re-read from the Registry every second.
+    //   - BUG HUNT: see the audit notes at the fixes below.
     //
     // v1.2 changes (from user feedback on v1.1):
     //   - CUSTOM DARK TITLE BAR: the white Windows title bar is
@@ -96,6 +102,26 @@ namespace MemBai
         private Icon trayStatusIcon = null;
         private int lastTrayStatus = -1;
         private Timer fullscreenTimer;
+        // Automatic update check (v1.5.0): a timer, not a
+        // one-shot call in Load — see UpdateTimer_Tick.
+        private Timer updateTimer;
+        private bool updateCheckInFlight = false;
+        private UpdateChecker.ReleaseInfo pendingUpdateRel = null;
+        private bool whatsNewOpen = false;
+        // v1.5.0: cached stat-card bars (was: found by scanning
+        // the card's Controls on every 1-second tick).
+        private Panel barUsed;
+        private Panel barFree;
+        private Panel barStandby;
+        private Panel barCached;
+        // v1.5.0: cached auto-clean settings (was: re-read from
+        // the Registry on every 1-second tick).
+        private bool autoCleanCached = true;
+        private int thresholdCached = 80;
+        // v1.5.0: hogs list is lazy — only after the window has
+        // painted once, and never while hidden in the tray.
+        private bool hogsEnabled = false;
+        private int lastLivePctInt = -1;
 
         private MemoryCleaner.MemoryStats latestStats = null;
         private List<double> history = new List<double>();
@@ -119,12 +145,9 @@ namespace MemBai
         private SquarePanel optionsCard;
         private SquarePanel graphCard;
         private SquarePanel hogsCard;
-        private SquarePanel logoBox;
-        private Label logoLetter;
         private Label lblVer;
         private Label lblOver;
-        private Label lblTheme;
-        private Button[] themeSwatches = new Button[5];
+        // v1.5.0: the colour themes are gone, so these fields are gone too.
         private LinkLabel lnkWhatsNew;
         private Button btnMin;
         private Button btnGameMode;
@@ -210,8 +233,8 @@ namespace MemBai
         {
             this.startInTray = startInTray;
             Text = "MemBai — Memory Cleaner";
-            BackColor = Theme.Bg;
-            ForeColor = Theme.Text;
+            BackColor = Ui.Bg;
+            ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 9);
             // No Windows title bar: the dark header below IS the
             // title bar. The taskbar icon / Alt-Tab still use the
@@ -281,6 +304,16 @@ namespace MemBai
             fullscreenTimer.Interval = 2000;
             fullscreenTimer.Tick += FullscreenTimer_Tick;
             fullscreenTimer.Start();
+
+            // Automatic update check (v1.5.0 fix): the timer is
+            // started HERE, in the constructor — not in Load — so
+            // it also runs when the app starts minimised to the
+            // tray (Start with Windows uses --tray). First check
+            // 20 seconds after startup, then every 6 hours.
+            updateTimer = new Timer();
+            updateTimer.Interval = 20000;
+            updateTimer.Tick += UpdateTimer_Tick;
+            updateTimer.Start();
 
             RefreshStats();
         }
@@ -468,11 +501,11 @@ namespace MemBai
             b.Text = text;
             b.Font = new Font("Segoe UI", 11);
             b.ForeColor = Color.White;
-            b.BackColor = Theme.Bg;
+            b.BackColor = Ui.Bg;
             b.FlatStyle = FlatStyle.Flat;
             b.FlatAppearance.BorderSize = 0;
-            b.FlatAppearance.MouseOverBackColor = Theme.Border;
-            b.FlatAppearance.MouseDownBackColor = Theme.Border;
+            b.FlatAppearance.MouseOverBackColor = Ui.Border;
+            b.FlatAppearance.MouseDownBackColor = Ui.Border;
             b.Size = new Size(46, 56);
             b.TextAlign = ContentAlignment.MiddleCenter;
             if (tip != null) tip.SetToolTip(b, toolTipText);
@@ -486,33 +519,31 @@ namespace MemBai
             // ---- Header (56px, top) — this IS the title bar now ----
             header = new Panel();
             header.Height = 56;
-            header.BackColor = Theme.Bg;
+            header.BackColor = Ui.Bg;
             Controls.Add(header);
             header.MouseDown += Surface_MouseDown;
 
             var logoBox = new SquarePanel();
-            logoBox.BackColor = Theme.Accent;
+            logoBox.BackColor = Ui.Accent;
             logoBox.Location = new Point(16, 10);
             logoBox.Size = new Size(36, 36);
             header.Controls.Add(logoBox);
             logoBox.MouseDown += Surface_MouseDown;
-            this.logoBox = logoBox;
             var logoLetter = new Label();
             logoLetter.Text = "M";
             logoLetter.Font = new Font("Segoe UI", 18, FontStyle.Bold);
-            logoLetter.ForeColor = Theme.AccentText;
+            logoLetter.ForeColor = Ui.AccentText;
             logoLetter.BackColor = Color.Transparent;
             logoLetter.AutoSize = false;
             logoLetter.TextAlign = ContentAlignment.MiddleCenter;
             logoLetter.Dock = DockStyle.Fill;
             logoBox.Controls.Add(logoLetter);
             logoLetter.MouseDown += Surface_MouseDown;
-            this.logoLetter = logoLetter;
 
             var lblTitle = new Label();
             lblTitle.Text = "MemBai";
             lblTitle.Font = new Font("Segoe UI", 15, FontStyle.Bold);
-            lblTitle.ForeColor = Theme.Text;
+            lblTitle.ForeColor = Ui.Text;
             lblTitle.AutoSize = true;
             lblTitle.Location = new Point(62, 7);
             header.Controls.Add(lblTitle);
@@ -521,7 +552,7 @@ namespace MemBai
             var lblSub = new Label();
             lblSub.Text = "Memory Cleaner  •  WinForms";
             lblSub.Font = new Font("Segoe UI", 9);
-            lblSub.ForeColor = Theme.Muted;
+            lblSub.ForeColor = Ui.Muted;
             lblSub.AutoSize = true;
             lblSub.Location = new Point(64, 33);
             header.Controls.Add(lblSub);
@@ -530,9 +561,9 @@ namespace MemBai
             lnkWhatsNew = new LinkLabel();
             lnkWhatsNew.Text = "What's new";
             lnkWhatsNew.Font = new Font("Segoe UI", 9);
-            lnkWhatsNew.LinkColor = Theme.Accent;
-            lnkWhatsNew.ActiveLinkColor = Theme.AccentDark;
-            lnkWhatsNew.VisitedLinkColor = Theme.Accent;
+            lnkWhatsNew.LinkColor = Ui.Accent;
+            lnkWhatsNew.ActiveLinkColor = Ui.AccentDark;
+            lnkWhatsNew.VisitedLinkColor = Ui.Accent;
             lnkWhatsNew.LinkBehavior = LinkBehavior.HoverUnderline;
             lnkWhatsNew.AutoSize = true;
             lnkWhatsNew.TabStop = false;
@@ -542,7 +573,7 @@ namespace MemBai
             lblVer = new Label();
             lblVer.Text = Program.AppVersionDisplay;
             lblVer.Font = new Font("Segoe UI", 9);
-            lblVer.ForeColor = Theme.Muted;
+            lblVer.ForeColor = Ui.Muted;
             lblVer.AutoSize = true;
             header.Controls.Add(lblVer);
             lblVer.MouseDown += Surface_MouseDown;
@@ -557,8 +588,8 @@ namespace MemBai
             header.Controls.Add(btnMax);
 
             btnClose = MakeTitleButton("✕", "Close to tray — Exit from the tray menu to quit");
-            btnClose.FlatAppearance.MouseOverBackColor = Theme.Red;
-            btnClose.FlatAppearance.MouseDownBackColor = Theme.Red;
+            btnClose.FlatAppearance.MouseOverBackColor = Ui.Red;
+            btnClose.FlatAppearance.MouseDownBackColor = Ui.Red;
             btnClose.Click += (s, e) => { try { Close(); } catch { } };
             header.Controls.Add(btnClose);
 
@@ -568,8 +599,8 @@ namespace MemBai
             btnGameMode = new Button();
             btnGameMode.Text = "🎮 Game Mode";
             btnGameMode.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-            btnGameMode.ForeColor = Theme.Muted;
-            btnGameMode.BackColor = Theme.Card2;
+            btnGameMode.ForeColor = Ui.Muted;
+            btnGameMode.BackColor = Ui.Card2;
             btnGameMode.FlatStyle = FlatStyle.Flat;
             btnGameMode.FlatAppearance.BorderSize = 0;
             btnGameMode.Cursor = Cursors.Hand;
@@ -580,23 +611,24 @@ namespace MemBai
             // ---- Bottom bar (64px, bottom) ----
             bottom = new Panel();
             bottom.Height = 64;
-            bottom.BackColor = Theme.Bg;
+            bottom.BackColor = Ui.Bg;
             Controls.Add(bottom);
             bottom.MouseDown += Surface_MouseDown;
 
             chkAutoClean = new CheckBox();
             chkAutoClean.Text = "Auto-clean";
-            chkAutoClean.ForeColor = Theme.Text;
+            chkAutoClean.ForeColor = Ui.Text;
             chkAutoClean.AutoSize = true;
             chkAutoClean.CheckedChanged += (s, e) =>
             {
                 try
                 {
                     Settings.AutoClean = chkAutoClean.Checked;
+                    autoCleanCached = chkAutoClean.Checked;
                     // The limit dropdown only makes sense while
                     // auto-clean is on — grey it out otherwise.
                     cmbThreshold.Enabled = chkAutoClean.Checked;
-                    lblOver.ForeColor = chkAutoClean.Checked ? Theme.Muted : Color.FromArgb(0x66, 0x66, 0x66);
+                    lblOver.ForeColor = chkAutoClean.Checked ? Ui.Muted : Color.FromArgb(0x66, 0x66, 0x66);
                 }
                 catch { }
             };
@@ -604,7 +636,7 @@ namespace MemBai
 
             lblOver = new Label();
             lblOver.Text = "when over";
-            lblOver.ForeColor = Theme.Muted;
+            lblOver.ForeColor = Ui.Muted;
             lblOver.AutoSize = true;
             bottom.Controls.Add(lblOver);
 
@@ -613,8 +645,8 @@ namespace MemBai
             cmbThreshold.Items.AddRange(new object[] { "70%", "80%", "90%" });
             cmbThreshold.SelectedIndex = 1;
             cmbThreshold.Width = 64;
-            cmbThreshold.BackColor = Theme.Card2;
-            cmbThreshold.ForeColor = Theme.Text;
+            cmbThreshold.BackColor = Ui.Card2;
+            cmbThreshold.ForeColor = Ui.Text;
             cmbThreshold.SelectedIndexChanged += (s, e) =>
             {
                 try
@@ -623,6 +655,7 @@ namespace MemBai
                     if (cmbThreshold.SelectedIndex == 0) t = 70;
                     else if (cmbThreshold.SelectedIndex == 2) t = 90;
                     Settings.Threshold = t;
+                    thresholdCached = t;
                 }
                 catch { }
             };
@@ -630,58 +663,21 @@ namespace MemBai
 
             chkTray = new CheckBox();
             chkTray.Text = "Minimize to tray";
-            chkTray.ForeColor = Theme.Text;
+            chkTray.ForeColor = Ui.Text;
             chkTray.AutoSize = true;
             chkTray.CheckedChanged += (s, e) => { try { Settings.MinimizeToTray = chkTray.Checked; } catch { } };
             bottom.Controls.Add(chkTray);
 
             chkStartup = new CheckBox();
             chkStartup.Text = "Start with Windows";
-            chkStartup.ForeColor = Theme.Text;
+            chkStartup.ForeColor = Ui.Text;
             chkStartup.AutoSize = true;
             chkStartup.CheckedChanged += (s, e) => { try { Settings.StartWithWindows = chkStartup.Checked; } catch { } };
             bottom.Controls.Add(chkStartup);
 
-            // ---- Theme picker (v1.2.1): same 5 themes as the
-            // GamesBai Launcher. Five square colour swatches in
-            // the bottom bar — click one and the whole window
-            // repaints at once, no restart. The selected swatch
-            // gets a white border.
-            lblTheme = new Label();
-            lblTheme.Text = "Theme:";
-            lblTheme.ForeColor = Theme.Muted;
-            lblTheme.AutoSize = true;
-            bottom.Controls.Add(lblTheme);
-
-            for (int i = 0; i < Theme.ThemeNames.Length; i++)
-            {
-                string name = Theme.ThemeNames[i];
-                var sw = new Button();
-                sw.Text = "";
-                sw.Size = new Size(22, 22);
-                sw.FlatStyle = FlatStyle.Flat;
-                sw.FlatAppearance.BorderSize = 1;
-                sw.FlatAppearance.BorderColor = Theme.Border;
-                sw.BackColor = Theme.AccentFor(name);
-                sw.Cursor = Cursors.Hand;
-                sw.Tag = name;
-                if (tip != null) tip.SetToolTip(sw, name);
-                sw.Click += (s, e) =>
-                {
-                    try
-                    {
-                        string n = (string)((Button)s).Tag;
-                        ApplyTheme(n);
-                    }
-                    catch { }
-                };
-                bottom.Controls.Add(sw);
-                themeSwatches[i] = sw;
-            }
-
             lblStatus = new Label();
             lblStatus.Text = "Ready";
-            lblStatus.ForeColor = Theme.Muted;
+            lblStatus.ForeColor = Ui.Muted;
             lblStatus.AutoSize = true;
             lblStatus.Location = new Point(16, 40);
             bottom.Controls.Add(lblStatus);
@@ -689,23 +685,23 @@ namespace MemBai
             lblTotals = new Label();
             lblTotals.Text = "";
             lblTotals.Font = new Font("Segoe UI", 9);
-            lblTotals.ForeColor = Theme.Muted;
+            lblTotals.ForeColor = Ui.Muted;
             lblTotals.AutoSize = true;
             bottom.Controls.Add(lblTotals);
 
             // ---- Main area (explicit bounds, set in LayoutAll) ----
             main = new Panel();
-            main.BackColor = Theme.Bg;
+            main.BackColor = Ui.Bg;
             Controls.Add(main);
             main.MouseDown += Surface_MouseDown;
 
             leftCard = new SquarePanel();
-            leftCard.BackColor = Theme.Card;
+            leftCard.BackColor = Ui.Card;
             main.Controls.Add(leftCard);
             leftCard.MouseDown += Surface_MouseDown;
 
             rightPanel = new Panel();
-            rightPanel.BackColor = Theme.Bg;
+            rightPanel.BackColor = Ui.Bg;
             main.Controls.Add(rightPanel);
             rightPanel.MouseDown += Surface_MouseDown;
 
@@ -713,24 +709,24 @@ namespace MemBai
             // LayoutAll. Each card is 64px tall: title Y=8, value
             // Y=24 (17pt bold) with a small "GB" unit next to it,
             // bar Y=56..61 — everything inside the 64px card.
-            cardUsed = MakeStatCard("USED", out lblUsed, out unitUsed);
-            cardFree = MakeStatCard("FREE", out lblFree, out unitFree);
-            cardStandby = MakeStatCard("STANDBY", out lblStandby, out unitStandby);
-            cardCached = MakeStatCard("CACHED", out lblCached, out unitCached);
+            cardUsed = MakeStatCard("USED", out lblUsed, out unitUsed, out barUsed);
+            cardFree = MakeStatCard("FREE", out lblFree, out unitFree, out barFree);
+            cardStandby = MakeStatCard("STANDBY", out lblStandby, out unitStandby, out barStandby);
+            cardCached = MakeStatCard("CACHED", out lblCached, out unitCached, out barCached);
             rightPanel.Controls.Add(cardUsed);
             rightPanel.Controls.Add(cardFree);
             rightPanel.Controls.Add(cardStandby);
             rightPanel.Controls.Add(cardCached);
 
             graphCard = new SquarePanel();
-            graphCard.BackColor = Theme.Card;
+            graphCard.BackColor = Ui.Card;
             rightPanel.Controls.Add(graphCard);
             graphCard.MouseDown += Surface_MouseDown;
 
             lblGraph = new Label();
             lblGraph.Text = "LIVE  —  LAST 60 SEC";
             lblGraph.Font = new Font("Segoe UI", 9);
-            lblGraph.ForeColor = Theme.Muted;
+            lblGraph.ForeColor = Ui.Muted;
             lblGraph.AutoSize = true;
             lblGraph.Location = new Point(14, 10);
             graphCard.Controls.Add(lblGraph);
@@ -738,25 +734,25 @@ namespace MemBai
             lblLivePct = new Label();
             lblLivePct.Text = "—";
             lblLivePct.Font = new Font("Segoe UI", 11, FontStyle.Bold);
-            lblLivePct.ForeColor = Theme.Text;
+            lblLivePct.ForeColor = Ui.Text;
             lblLivePct.AutoSize = true;
             graphCard.Controls.Add(lblLivePct);
 
             graph = new GraphPanel();
-            graph.BackColor = Theme.Card;
+            graph.BackColor = Ui.Card;
             graphCard.Controls.Add(graph);
             graph.MouseDown += Surface_MouseDown;
 
             // Top 5 memory hogs, under the graph.
             hogsCard = new SquarePanel();
-            hogsCard.BackColor = Theme.Card;
+            hogsCard.BackColor = Ui.Card;
             rightPanel.Controls.Add(hogsCard);
             hogsCard.MouseDown += Surface_MouseDown;
 
             var lblHogs = new Label();
             lblHogs.Text = "TOP MEMORY USE";
             lblHogs.Font = new Font("Segoe UI", 9);
-            lblHogs.ForeColor = Theme.Muted;
+            lblHogs.ForeColor = Ui.Muted;
             lblHogs.AutoSize = true;
             lblHogs.Location = new Point(14, 10);
             hogsCard.Controls.Add(lblHogs);
@@ -766,7 +762,7 @@ namespace MemBai
                 var n = new Label();
                 n.Text = "—";
                 n.Font = new Font("Segoe UI", 9);
-                n.ForeColor = Theme.Text;
+                n.ForeColor = Ui.Text;
                 n.AutoSize = false;
                 n.TextAlign = ContentAlignment.MiddleLeft;
                 hogsCard.Controls.Add(n);
@@ -775,7 +771,7 @@ namespace MemBai
                 var v = new Label();
                 v.Text = "";
                 v.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-                v.ForeColor = Theme.Text;
+                v.ForeColor = Ui.Text;
                 v.AutoSize = false;
                 v.TextAlign = ContentAlignment.MiddleRight;
                 hogsCard.Controls.Add(v);
@@ -787,23 +783,23 @@ namespace MemBai
             lblGaugeTitle.Name = "lblGaugeTitle";
             lblGaugeTitle.Text = "RAM USAGE";
             lblGaugeTitle.Font = new Font("Segoe UI", 9);
-            lblGaugeTitle.ForeColor = Theme.Muted;
+            lblGaugeTitle.ForeColor = Ui.Muted;
             lblGaugeTitle.TextAlign = ContentAlignment.MiddleCenter;
             leftCard.Controls.Add(lblGaugeTitle);
 
             gauge = new GaugePanel();
-            gauge.BackColor = Theme.Card;
+            gauge.BackColor = Ui.Card;
             leftCard.Controls.Add(gauge);
             gauge.MouseDown += Surface_MouseDown;
 
             btnClean = new Button();
             btnClean.Text = "Super Clean";
             btnClean.Font = new Font("Segoe UI", 13, FontStyle.Bold);
-            btnClean.ForeColor = Theme.AccentText;
-            btnClean.BackColor = Theme.Accent;
+            btnClean.ForeColor = Ui.AccentText;
+            btnClean.BackColor = Ui.Accent;
             btnClean.FlatStyle = FlatStyle.Flat;
             btnClean.FlatAppearance.BorderSize = 0;
-            btnClean.FlatAppearance.MouseOverBackColor = Theme.AccentDark;
+            btnClean.FlatAppearance.MouseOverBackColor = Ui.AccentDark;
             btnClean.Cursor = Cursors.Hand;
             btnClean.Click += (s, e) => { DoClean(false); };
             leftCard.Controls.Add(btnClean);
@@ -820,8 +816,8 @@ namespace MemBai
                 var pb = new Button();
                 pb.Text = pn;
                 pb.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-                pb.ForeColor = Theme.Text;
-                pb.BackColor = Theme.Card2;
+                pb.ForeColor = Ui.Text;
+                pb.BackColor = Ui.Card2;
                 pb.FlatStyle = FlatStyle.Flat;
                 pb.FlatAppearance.BorderSize = 0;
                 pb.Cursor = Cursors.Hand;
@@ -836,7 +832,7 @@ namespace MemBai
             lblFreed.Name = "lblFreed";
             lblFreed.Text = "Freed —";
             lblFreed.Font = new Font("Segoe UI", 20, FontStyle.Bold);
-            lblFreed.ForeColor = Theme.Accent;
+            lblFreed.ForeColor = Ui.Accent;
             lblFreed.TextAlign = ContentAlignment.MiddleCenter;
             leftCard.Controls.Add(lblFreed);
 
@@ -844,25 +840,25 @@ namespace MemBai
             lblLastCleaned.Name = "lblLastCleaned";
             lblLastCleaned.Text = "Not cleaned yet";
             lblLastCleaned.Font = new Font("Segoe UI", 9);
-            lblLastCleaned.ForeColor = Theme.Muted;
+            lblLastCleaned.ForeColor = Ui.Muted;
             lblLastCleaned.TextAlign = ContentAlignment.MiddleCenter;
             leftCard.Controls.Add(lblLastCleaned);
 
             lblAdmin = new Label();
             lblAdmin.Name = "lblAdmin";
             lblAdmin.Font = new Font("Segoe UI", 9);
-            lblAdmin.ForeColor = Theme.Orange;
+            lblAdmin.ForeColor = Ui.Orange;
             lblAdmin.TextAlign = ContentAlignment.MiddleCenter;
             leftCard.Controls.Add(lblAdmin);
 
             btnAdmin = new Button();
             btnAdmin.Text = "Restart as administrator";
             btnAdmin.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-            btnAdmin.ForeColor = Theme.Accent;
-            btnAdmin.BackColor = Theme.Card2;
+            btnAdmin.ForeColor = Ui.Accent;
+            btnAdmin.BackColor = Ui.Card2;
             btnAdmin.FlatStyle = FlatStyle.Flat;
             btnAdmin.FlatAppearance.BorderSize = 1;
-            btnAdmin.FlatAppearance.BorderColor = Theme.Accent;
+            btnAdmin.FlatAppearance.BorderColor = Ui.Accent;
             btnAdmin.Cursor = Cursors.Hand;
             btnAdmin.Click += (s, e) =>
             {
@@ -887,14 +883,14 @@ namespace MemBai
             leftCard.Controls.Add(btnAdmin);
 
             optionsCard = new SquarePanel();
-            optionsCard.BackColor = Theme.Card2;
+            optionsCard.BackColor = Ui.Card2;
             leftCard.Controls.Add(optionsCard);
             optionsCard.MouseDown += Surface_MouseDown;
 
             lblOpt = new Label();
             lblOpt.Text = "CLEAN INCLUDES:";
             lblOpt.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-            lblOpt.ForeColor = Theme.Text;
+            lblOpt.ForeColor = Ui.Text;
             lblOpt.AutoSize = true;
             lblOpt.Location = new Point(12, 8);
             optionsCard.Controls.Add(lblOpt);
@@ -916,7 +912,7 @@ namespace MemBai
         {
             var c = new CheckBox();
             c.Text = text;
-            c.ForeColor = Theme.Text;
+            c.ForeColor = Ui.Text;
             c.BackColor = Color.Transparent;
             c.AutoSize = true;
             c.Location = new Point(x, y);
@@ -931,16 +927,16 @@ namespace MemBai
         // the number gets wider and narrower). Bounds are set in
         // LayoutAll — the card is 64px tall and title/value/bar all
         // fit inside it.
-        private SquarePanel MakeStatCard(string title, out Label valueLabel, out Label unitLabel)
+        private SquarePanel MakeStatCard(string title, out Label valueLabel, out Label unitLabel, out Panel barPanel)
         {
             var card = new SquarePanel();
-            card.BackColor = Theme.Card;
+            card.BackColor = Ui.Card;
             card.MouseDown += Surface_MouseDown;
 
             var lblTitle = new Label();
             lblTitle.Text = title;
             lblTitle.Font = new Font("Segoe UI", 9);
-            lblTitle.ForeColor = Theme.Muted;
+            lblTitle.ForeColor = Ui.Muted;
             lblTitle.AutoSize = true;
             lblTitle.Location = new Point(12, 8);
             card.Controls.Add(lblTitle);
@@ -948,7 +944,7 @@ namespace MemBai
             valueLabel = new Label();
             valueLabel.Text = "—";
             valueLabel.Font = new Font("Segoe UI", 17, FontStyle.Bold);
-            valueLabel.ForeColor = Theme.Text;
+            valueLabel.ForeColor = Ui.Text;
             valueLabel.AutoSize = true;
             valueLabel.Location = new Point(12, 24);
             card.Controls.Add(valueLabel);
@@ -956,17 +952,18 @@ namespace MemBai
             unitLabel = new Label();
             unitLabel.Text = "GB";
             unitLabel.Font = new Font("Segoe UI", 10);
-            unitLabel.ForeColor = Theme.Muted;
+            unitLabel.ForeColor = Ui.Muted;
             unitLabel.AutoSize = true;
             unitLabel.Location = new Point(40, 33);
             card.Controls.Add(unitLabel);
 
             var bar = new Panel();
             bar.Name = "bar";
-            bar.BackColor = Theme.Border;
+            bar.BackColor = Ui.Border;
             bar.Location = new Point(12, 56);
             bar.Size = new Size(80, 5);
             card.Controls.Add(bar);
+            barPanel = bar;
             return card;
         }
 
@@ -1139,10 +1136,10 @@ namespace MemBai
         // Bottom bar: all controls share one vertical centre (Y=21
         // in the 64px bar), so Auto-clean / "when over" / dropdown /
         // Minimize to tray / Start with Windows sit on one line.
-        // The theme label + 5 swatches follow on the same line
-        // (v1.2.1). "Ready" status is on its own line below,
-        // left-aligned; the totals line is on the same line,
-        // right-aligned.
+        // (v1.5.0: the colour themes were removed, so the bottom
+        // row ends after Start with Windows.) "Ready" status is
+        // on its own line below, left-aligned; the totals line is
+        // on the same line, right-aligned.
         private void LayoutBottom()
         {
             if (bottom == null) return;
@@ -1158,85 +1155,9 @@ namespace MemBai
             x += chkTray.Width + 16;
             chkStartup.Location = new Point(x, cy - chkStartup.Height / 2);
             x += chkStartup.Width + 16;
-            // Theme picker: label + 5 square swatches on the same
-            // baseline as the other bottom-bar controls.
-            if (lblTheme != null)
-            {
-                lblTheme.Location = new Point(x, cy - lblTheme.Height / 2);
-                x += lblTheme.Width + 8;
-            }
-            for (int i = 0; i < themeSwatches.Length; i++)
-            {
-                if (themeSwatches[i] == null) continue;
-                themeSwatches[i].Location = new Point(x, cy - themeSwatches[i].Height / 2);
-                x += themeSwatches[i].Width + 6;
-            }
             lblStatus.Location = new Point(16, 40);
             if (lblTotals != null)
                 lblTotals.Location = new Point(bottom.Width - 16 - lblTotals.PreferredWidth, 40);
-        }
-
-        // ---- Themes (v1.2.1) ----
-        //
-        // Applies a theme and repaints the WHOLE window at once —
-        // no restart. Only the accent changes (logo box, Clean
-        // button + hover, Freed text, admin button, What's-new
-        // link, graph line + area, standby bar); the dark
-        // background and cards stay the same in every theme, and
-        // the gauge ring keeps its status colours (green / orange /
-        // red by RAM level) so it still warns about high RAM.
-        // The choice is saved in the Registry and loaded on start.
-        private void ApplyTheme(string name)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(name) || !Theme.IsThemeName(name)) name = "Green";
-                Theme.Set(name);
-                Settings.Theme = name;
-
-                if (logoBox != null) logoBox.BackColor = Theme.Accent;
-                if (logoLetter != null) logoLetter.ForeColor = Theme.AccentText;
-                if (lnkWhatsNew != null)
-                {
-                    lnkWhatsNew.LinkColor = Theme.Accent;
-                    lnkWhatsNew.ActiveLinkColor = Theme.AccentDark;
-                    lnkWhatsNew.VisitedLinkColor = Theme.Accent;
-                }
-                if (btnClean != null)
-                {
-                    btnClean.BackColor = Theme.Accent;
-                    btnClean.ForeColor = Theme.AccentText;
-                    btnClean.FlatAppearance.MouseOverBackColor = Theme.AccentDark;
-                }
-                if (lblFreed != null) lblFreed.ForeColor = Theme.Accent;
-                if (btnAdmin != null)
-                {
-                    btnAdmin.ForeColor = Theme.Accent;
-                    btnAdmin.FlatAppearance.BorderColor = Theme.Accent;
-                }
-                // Admin note is accent-coloured when running as
-                // admin; orange when it is warning about admin.
-                if (lblAdmin != null && MemoryCleaner.IsAdmin) lblAdmin.ForeColor = Theme.Accent;
-                // Selected swatch gets a white border, the rest a
-                // plain dark border.
-                for (int i = 0; i < themeSwatches.Length; i++)
-                {
-                    if (themeSwatches[i] == null) continue;
-                    string n = (string)themeSwatches[i].Tag;
-                    bool sel = string.Equals(n, Theme.CurrentName, StringComparison.OrdinalIgnoreCase);
-                    themeSwatches[i].BackColor = Theme.AccentFor(n);
-                    themeSwatches[i].FlatAppearance.BorderSize = sel ? 2 : 1;
-                    themeSwatches[i].FlatAppearance.BorderColor = sel ? Color.White : Theme.Border;
-                }
-                // Recolour the standby bar to the new accent, then
-                // repaint everything that draws in accent colours.
-                try { RefreshStats(); } catch { }
-                try { if (graph != null) graph.Invalidate(); } catch { }
-                try { if (gauge != null) gauge.Invalidate(); } catch { }
-                try { if (header != null) header.Invalidate(); } catch { }
-                try { Invalidate(); } catch { }
-            }
-            catch { }
         }
 
         // ---- Clean Profiles (v1.4.0) ----
@@ -1267,8 +1188,8 @@ namespace MemBai
                         {
                             if (profileButtons[i] == null) continue;
                             bool sel = string.Equals((string)profileButtons[i].Tag, MemoryCleaner.ProfileDisplayName(p), StringComparison.OrdinalIgnoreCase);
-                            profileButtons[i].BackColor = sel ? Theme.Accent : Theme.Card2;
-                            profileButtons[i].ForeColor = sel ? Theme.AccentText : Theme.Text;
+                            profileButtons[i].BackColor = sel ? Ui.Accent : Ui.Card2;
+                            profileButtons[i].ForeColor = sel ? Ui.AccentText : Ui.Text;
                         }
                     }
                     if (btnClean != null) btnClean.Text = MemoryCleaner.ProfileButtonText(p);
@@ -1316,7 +1237,7 @@ namespace MemBai
                 if (band == lastTrayStatus) return;
                 lastTrayStatus = band;
                 Icon old = trayStatusIcon;
-                trayStatusIcon = TrayIconFactory.Create(Theme.ForPercent(pct));
+                trayStatusIcon = TrayIconFactory.Create(Ui.ForPercent(pct));
                 if (trayStatusIcon != null) trayIcon.Icon = trayStatusIcon;
                 try { if (old != null) old.Dispose(); } catch { }
             }
@@ -1367,14 +1288,14 @@ namespace MemBai
                     if (gameModeOn)
                     {
                         btnGameMode.Text = "🎮 GAME MODE";
-                        btnGameMode.BackColor = Theme.Green;
+                        btnGameMode.BackColor = Ui.Green;
                         btnGameMode.ForeColor = Color.White;
                     }
                     else
                     {
                         btnGameMode.Text = "🎮 Game Mode";
-                        btnGameMode.BackColor = Theme.Card2;
-                        btnGameMode.ForeColor = Theme.Muted;
+                        btnGameMode.BackColor = Ui.Card2;
+                        btnGameMode.ForeColor = Ui.Muted;
                     }
                 }
                 if (gameModeMenuItem != null) gameModeMenuItem.Checked = gameModeOn;
@@ -1446,16 +1367,17 @@ namespace MemBai
 
         private void LoadSettingsToUI()
         {
-            try { ApplyTheme(Settings.Theme); } catch { }
+            // v1.5.0: no colour switching any more — there is only green.
             // Restore Game Mode quietly (no clean on startup — the
             // clean runs only when the user turns it on).
             try { SetGameMode(Settings.GameMode, false); } catch { }
             try { chkAutoClean.Checked = Settings.AutoClean; } catch { }
+            try { autoCleanCached = Settings.AutoClean; thresholdCached = Settings.Threshold; } catch { }
             try { cmbThreshold.SelectedIndex = Settings.Threshold == 70 ? 0 : Settings.Threshold == 90 ? 2 : 1; } catch { }
             try
             {
                 cmbThreshold.Enabled = chkAutoClean.Checked;
-                lblOver.ForeColor = chkAutoClean.Checked ? Theme.Muted : Color.FromArgb(0x66, 0x66, 0x66);
+                lblOver.ForeColor = chkAutoClean.Checked ? Ui.Muted : Color.FromArgb(0x66, 0x66, 0x66);
             }
             catch { }
             try { chkTray.Checked = Settings.MinimizeToTray; } catch { }
@@ -1485,13 +1407,13 @@ namespace MemBai
             {
                 if (MemoryCleaner.IsAdmin)
                 {
-                    lblAdmin.ForeColor = Theme.Accent;
+                    lblAdmin.ForeColor = Ui.Accent;
                     lblAdmin.Text = "Running as administrator — full Super Clean ready.";
                     btnAdmin.Visible = false;
                 }
                 else
                 {
-                    lblAdmin.ForeColor = Theme.Orange;
+                    lblAdmin.ForeColor = Ui.Orange;
                     lblAdmin.Text = "Run as administrator for Super Clean — standby needs admin to free ~1 GB.";
                     btnAdmin.Visible = true;
                 }
@@ -1514,11 +1436,11 @@ namespace MemBai
             {
                 // Game Mode: never auto-clean while a fullscreen
                 // game is in the foreground (no stutter mid-game).
-                if (!cleaning && Settings.AutoClean && latestStats != null && !(gameModeOn && fullscreenNow))
+                if (!cleaning && autoCleanCached && latestStats != null && !(gameModeOn && fullscreenNow))
                 {
                     string reason = null;
-                    if (latestStats.UsedPercent >= Settings.Threshold)
-                        reason = "RAM over " + Settings.Threshold + "%";
+                    if (latestStats.UsedPercent >= thresholdCached)
+                        reason = "RAM over " + thresholdCached + "%";
                     else if (latestStats.AvailableBytes < 2L * 1024 * 1024 * 1024)
                         reason = "free RAM below 2 GB";
                     if (reason != null && (DateTime.Now - lastAutoClean).TotalSeconds > 60)
@@ -1558,15 +1480,23 @@ namespace MemBai
             SetStatValue(lblFree, unitFree, stats.AvailableBytes);
             SetStatValue(lblStandby, unitStandby, stats.StandbyBytes);
             SetStatValue(lblCached, unitCached, stats.CachedBytes);
-            lblLivePct.Text = ((int)Math.Round(stats.UsedPercent)).ToString() + "%";
-            // Live % width can change (e.g. 9% -> 21% -> 100%), so
-            // re-right-align it after every update.
-            try
+            // v1.5.0: only touch the label (and measure its width)
+            // when the rounded % actually changed — it was measured
+            // and re-laid-out on every 1-second tick before.
+            int pctInt = (int)Math.Round(stats.UsedPercent);
+            if (pctInt != lastLivePctInt)
             {
-                int liveW = lblLivePct.PreferredWidth;
-                lblLivePct.Location = new Point(graphCard.Width - 14 - liveW, 9);
+                lastLivePctInt = pctInt;
+                lblLivePct.Text = pctInt.ToString() + "%";
+                // Live % width can change (e.g. 9% -> 21% -> 100%),
+                // so re-right-align it after an update.
+                try
+                {
+                    int liveW = lblLivePct.PreferredWidth;
+                    lblLivePct.Location = new Point(graphCard.Width - 14 - liveW, 9);
+                }
+                catch { }
             }
-            catch { }
 
             gauge.GbText = MemoryCleaner.FormatGB(stats.UsedBytes) + " / " + MemoryCleaner.FormatGB(stats.TotalBytes);
             if (Math.Abs(displayedPct - targetPct) < 0.1)
@@ -1576,10 +1506,10 @@ namespace MemBai
                 gauge.Invalidate();
             }
 
-            SetBar(lblUsed, stats.UsedPercent / 100.0, Theme.ForPercent(stats.UsedPercent));
-            SetBar(lblFree, stats.TotalBytes > 0 ? (double)stats.AvailableBytes / stats.TotalBytes : 0, Theme.Blue);
-            SetBar(lblStandby, stats.StandbyBytes.HasValue && stats.TotalBytes > 0 ? (double)stats.StandbyBytes.Value / stats.TotalBytes : 0, Theme.Accent);
-            SetBar(lblCached, stats.TotalBytes > 0 ? (double)stats.CachedBytes / stats.TotalBytes : 0, Theme.Muted);
+            SetBar(barUsed, stats.UsedPercent / 100.0, Ui.ForPercent(stats.UsedPercent));
+            SetBar(barFree, stats.TotalBytes > 0 ? (double)stats.AvailableBytes / stats.TotalBytes : 0, Ui.Blue);
+            SetBar(barStandby, stats.StandbyBytes.HasValue && stats.TotalBytes > 0 ? (double)stats.StandbyBytes.Value / stats.TotalBytes : 0, Ui.Green);
+            SetBar(barCached, stats.TotalBytes > 0 ? (double)stats.CachedBytes / stats.TotalBytes : 0, Ui.Muted);
 
             history.Add(stats.UsedPercent);
             while (history.Count > 60) history.RemoveAt(0);
@@ -1589,7 +1519,6 @@ namespace MemBai
             // Tray tooltip: current % + last freed amount. Only
             // update it when the rounded % changes, so it does not
             // flicker while the user hovers the tray icon.
-            int pctInt = (int)Math.Round(stats.UsedPercent);
             if (pctInt != lastTooltipPct)
             {
                 lastTooltipPct = pctInt;
@@ -1614,7 +1543,12 @@ namespace MemBai
         {
             try
             {
-                valueLabel.Text = MemoryCleaner.FormatGBValue(bytes);
+                // v1.5.0: only set the text (and measure its width)
+                // when it changed — the old code rewrote all four
+                // values and measured them on every 1-second tick.
+                string text = MemoryCleaner.FormatGBValue(bytes);
+                if (valueLabel.Text == text && unitLabel.Visible) return;
+                valueLabel.Text = text;
                 unitLabel.Visible = true;
                 unitLabel.Location = new Point(12 + valueLabel.PreferredWidth + 4, 33);
             }
@@ -1627,9 +1561,13 @@ namespace MemBai
             {
                 if (bytes.HasValue)
                 {
-                    valueLabel.Text = MemoryCleaner.FormatGBValue(bytes.Value);
-                    unitLabel.Visible = true;
-                    unitLabel.Location = new Point(12 + valueLabel.PreferredWidth + 4, 33);
+                    string text = MemoryCleaner.FormatGBValue(bytes.Value);
+                    if (valueLabel.Text != text || !unitLabel.Visible)
+                    {
+                        valueLabel.Text = text;
+                        unitLabel.Visible = true;
+                        unitLabel.Location = new Point(12 + valueLabel.PreferredWidth + 4, 33);
+                    }
                 }
                 else
                 {
@@ -1647,6 +1585,12 @@ namespace MemBai
         {
             try
             {
+                // v1.5.0: skip while the window is hidden in the
+                // tray (nobody can see the list) and until the
+                // window has painted once — enumerating every
+                // process and reading WorkingSet64 every 3 seconds
+                // for an invisible list was pure waste.
+                if (!hogsEnabled || !Visible) return;
                 Process[] procs;
                 try { procs = Process.GetProcesses(); } catch { return; }
                 string[] names = new string[5];
@@ -1672,39 +1616,45 @@ namespace MemBai
                 for (int i = 0; i < 5; i++)
                 {
                     if (hogNames[i] == null) continue;
+                    // v1.5.0: only rewrite a row that changed.
                     if (string.IsNullOrEmpty(names[i]))
                     {
-                        hogNames[i].Text = "—";
-                        hogValues[i].Text = "";
+                        if (hogNames[i].Text != "—") hogNames[i].Text = "—";
+                        if (hogValues[i].Text != "") hogValues[i].Text = "";
                     }
                     else
                     {
                         string n = names[i].Length > 24 ? names[i].Substring(0, 24) + "…" : names[i];
-                        hogNames[i].Text = n + ".exe";
-                        hogValues[i].Text = MemoryCleaner.FormatGB(ws[i]);
+                        string nt = n + ".exe";
+                        string vt = MemoryCleaner.FormatGB(ws[i]);
+                        if (hogNames[i].Text != nt) hogNames[i].Text = nt;
+                        if (hogValues[i].Text != vt) hogValues[i].Text = vt;
                     }
                 }
             }
             catch { }
         }
 
-        private void SetBar(Label valueLabel, double frac, Color color)
+        // v1.5.0: takes the cached bar panel instead of
+        // scanning the card's Controls for it on every tick, and
+        // skips the bar entirely when its width and colour did
+        // not change (RAM usually moves slowly, so most ticks
+        // change nothing on the bars).
+        private void SetBar(Panel bar, double frac, Color color)
         {
             try
             {
-                if (valueLabel == null || valueLabel.Parent == null) return;
-                foreach (Control c in valueLabel.Parent.Controls)
-                {
-                    if (c.Name == "bar")
-                    {
-                        if (frac < 0) frac = 0;
-                        if (frac > 1) frac = 1;
-                        int full = valueLabel.Parent.Width - 24;
-                        if (full < 10) full = 10;
-                        c.Width = Math.Max(4, (int)(full * frac));
-                        c.BackColor = color;
-                    }
-                }
+                if (bar == null || bar.Parent == null) return;
+                if (frac < 0) frac = 0;
+                if (frac > 1) frac = 1;
+                int full = bar.Parent.Width - 24;
+                if (full < 10) full = 10;
+                int w = Math.Max(4, (int)(full * frac));
+                string key = w + "|" + color.ToArgb();
+                if (string.Equals(bar.Tag as string, key, StringComparison.Ordinal)) return;
+                bar.Tag = key;
+                bar.Width = w;
+                bar.BackColor = color;
             }
             catch { }
         }
@@ -1728,6 +1678,14 @@ namespace MemBai
             MemoryCleaner.CleanProfile prof = currentProfile;
             try { btnClean.Enabled = false; } catch { }
             try { if (cleanMenuItem != null) cleanMenuItem.Enabled = false; } catch { }
+            // v1.5.0: the profile buttons and the Game Mode toggle
+            // stay clickable during a clean in v1.4.0, so switching
+            // profile mid-clean changed the checkboxes while the
+            // clean was already running with the old snapshot —
+            // the UI and the clean disagreed. Disable them here.
+            try { if (profileButtons != null) foreach (Button pb in profileButtons) { if (pb != null) pb.Enabled = false; } } catch { }
+            try { if (btnGameMode != null) btnGameMode.Enabled = false; } catch { }
+            try { if (gameModeMenuItem != null) gameModeMenuItem.Enabled = false; } catch { }
             try { btnClean.Text = "Cleaning…"; } catch { }
             try { lblStatus.Text = MemoryCleaner.ProfileDisplayName(prof) + " Clean running…"; } catch { }
 
@@ -1773,7 +1731,7 @@ namespace MemBai
                 try
                 {
                     lblFreed.Text = "Freed " + freed;
-                    lblFreed.ForeColor = Theme.Accent;
+                    lblFreed.ForeColor = Ui.Accent;
                 }
                 catch { }
                 try
@@ -1840,19 +1798,77 @@ namespace MemBai
                 try { btnClean.Enabled = true; } catch { }
                 try { btnClean.Text = MemoryCleaner.ProfileButtonText(prof); } catch { }
                 try { if (cleanMenuItem != null) cleanMenuItem.Enabled = true; } catch { }
+                try { if (profileButtons != null) foreach (Button pb in profileButtons) { if (pb != null) pb.Enabled = true; } } catch { }
+                try { if (btnGameMode != null) btnGameMode.Enabled = true; } catch { }
+                try { if (gameModeMenuItem != null) gameModeMenuItem.Enabled = true; } catch { }
+                // An update the user accepted while a clean was
+                // running was stashed — offer it now the clean
+                // is done instead of dropping it silently.
+                try
+                {
+                    if (pendingUpdateRel != null)
+                    {
+                        UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
+                        pendingUpdateRel = null;
+                        UpdateCheckDone(rel, false);
+                    }
+                }
+                catch { }
             }
         }
 
         // ---- Updates + What's New ----
 
-        private void MaybeAutoUpdateCheck()
+        // ---- Automatic update check (v1.5.0 fix) ----
+        //
+        // ROOT CAUSE of the v1.4.0 bug (the app never checked by
+        // itself): the old MaybeAutoUpdateCheck
+        //  (1) only ran from MainForm_Load when the window opened
+        //      VISIBLY — Start with Windows launches MemBai with
+        //      --tray, so on a normal login it never ran at all;
+        //  (2) stamped LastUpdateCheck = today BEFORE the network
+        //      call, so one failed check (no network yet at
+        //      startup, GitHub busy) used up the whole day and it
+        //      never retried; (3) there was no re-check at all
+        //      while the app sat in the tray for days; (4) the
+        //      update prompt used ShowDialog(this) even when the
+        //      window was hidden in the tray, so it could never
+        //      be seen. Manual "Check for updates" worked — that
+        //      is why the bug looked like "automatic check only".
+        // FIX: a timer started in the constructor fires 20 seconds
+        // after startup and every 6 hours after that, whether the
+        // window is visible or in the tray. A failed check does
+        // NOT count as checked, so it retries on the next tick. A
+        // successful check stamps the day. The prompt shows at
+        // most once per day per version. Every attempt and result
+        // is logged to %LocalAppData%\\MemBai\\startup.log.
+        private void UpdateTimer_Tick(object sender, EventArgs e)
         {
             try
             {
+                if (updateTimer != null && updateTimer.Interval < 100000)
+                    updateTimer.Interval = 6 * 60 * 60 * 1000;
+                if (pendingUpdateRel != null && !whatsNewOpen && !cleaning)
+                {
+                    UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
+                    pendingUpdateRel = null;
+                    UpdateCheckDone(rel, false);
+                    return;
+                }
                 if (!Settings.AutoUpdateCheck) return;
                 string today = DateTime.Now.ToString("yyyy-MM-dd");
                 if (Settings.LastUpdateCheck == today) return;
-                Settings.LastUpdateCheck = today;
+                RunAutoUpdateCheck();
+            }
+            catch { }
+        }
+
+        private void RunAutoUpdateCheck()
+        {
+            try
+            {
+                if (updateCheckInFlight) return;
+                Program.LogStartup("Update check: auto check started");
                 CheckForUpdates(false);
             }
             catch { }
@@ -1862,43 +1878,92 @@ namespace MemBai
         {
             try
             {
+                // v1.5.0: in-flight guard — spamming the tray's
+                // "Check for updates" used to launch parallel
+                // checks and could show the prompt twice.
+                if (updateCheckInFlight) return;
+                updateCheckInFlight = true;
+                if (manual) Program.LogStartup("Update check: manual check started");
                 Task.Run(() =>
                 {
-                    UpdateChecker.ReleaseInfo rel = UpdateChecker.GetLatestRelease();
-                    if (IsDisposed) return;
+                    UpdateChecker.ReleaseInfo rel = null;
+                    try { rel = UpdateChecker.GetLatestRelease(); }
+                    catch { rel = null; }
+                    if (IsDisposed) { updateCheckInFlight = false; return; }
                     try
                     {
                         BeginInvoke((Action)(() => { UpdateCheckDone(rel, manual); }));
                     }
-                    catch { }
+                    catch { updateCheckInFlight = false; }
                 });
             }
-            catch { }
+            catch { updateCheckInFlight = false; }
         }
 
         private void UpdateCheckDone(UpdateChecker.ReleaseInfo rel, bool manual)
         {
+            updateCheckInFlight = false;
             try
             {
                 if (rel == null)
                 {
+                    // v1.5.0: a FAILED check does not count as
+                    // checked — LastUpdateCheck is untouched, so
+                    // the next timer tick retries instead of
+                    // waiting until tomorrow.
+                    Program.LogStartup("Update check: failed (no release info) — will retry later");
                     if (manual)
                         MessageBox.Show(this, "Could not check for updates. Check your internet and try again.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                // A successful check stamps the day — even when
+                // there is no newer version.
+                try { Settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd"); } catch { }
                 if (!UpdateChecker.IsNewer(Program.AppVersion, rel.Tag))
                 {
+                    Program.LogStartup("Update check: no update (latest " + rel.Tag + ")");
                     if (manual)
                         MessageBox.Show(this, "You are on the latest version (" + Program.AppVersionDisplay + ").", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                Program.LogStartup("Update check: found " + rel.Tag);
+                if (!manual)
+                {
+                    // At most one prompt per day per version.
+                    string today = DateTime.Now.ToString("yyyy-MM-dd");
+                    if (string.Equals(Settings.LastUpdatePromptedTag, rel.Tag, StringComparison.OrdinalIgnoreCase) &&
+                        Settings.LastUpdatePromptedDate == today)
+                    {
+                        Program.LogStartup("Update check: already offered " + rel.Tag + " today — not nagging again");
+                        return;
+                    }
+                }
+                // If another What's New dialog is open, stash the
+                // update and offer it again on the next timer tick
+                // instead of stacking two modal dialogs.
+                if (whatsNewOpen)
+                {
+                    pendingUpdateRel = rel;
+                    Program.LogStartup("Update check: dialog already open — update stashed for later");
+                    return;
+                }
+                // Bring the window forward FIRST — the old code
+                // showed the prompt with a hidden tray window as
+                // its owner, so it could never be seen.
+                try { BringWindowForward(); } catch { }
                 string ver = rel.Tag.StartsWith("v") ? rel.Tag : "v" + rel.Tag;
                 string body = string.IsNullOrEmpty(rel.Body) ? Program.CurrentChangelog : rel.Body;
                 DialogResult r = ShowWhatsNewDialog("MemBai " + ver + " is available", body, true);
-                if (r != DialogResult.OK) return;
+                if (r != DialogResult.OK)
+                {
+                    // "Later" — do not nag about this version again today.
+                    try { Settings.LastUpdatePromptedTag = rel.Tag; Settings.LastUpdatePromptedDate = DateTime.Now.ToString("yyyy-MM-dd"); } catch { }
+                    return;
+                }
                 if (cleaning)
                 {
                     MessageBox.Show(this, "Please wait for the clean to finish, then update.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    pendingUpdateRel = rel;
                     return;
                 }
                 StartUpdate(rel);
@@ -1908,6 +1973,7 @@ namespace MemBai
 
         private DialogResult ShowWhatsNewDialog(string title, string text, bool updateMode)
         {
+            whatsNewOpen = true;
             try
             {
                 using (WhatsNewForm f = new WhatsNewForm(title, text, updateMode))
@@ -1916,6 +1982,7 @@ namespace MemBai
                 }
             }
             catch { return DialogResult.Cancel; }
+            finally { whatsNewOpen = false; }
         }
 
         private void ShowWhatsNewCurrent()
@@ -2003,7 +2070,7 @@ namespace MemBai
                 trayMenu.Items.Add(showItem);
 
                 cleanMenuItem = new ToolStripMenuItem("Clean Now (Super Clean)");
-                cleanMenuItem.Click += (s, e) => { try { ShowFromTray(); DoClean(false); } catch { } };
+                cleanMenuItem.Click += (s, e) => { try { ShowFromTray(false); DoClean(false); } catch { } };
                 trayMenu.Items.Add(cleanMenuItem);
 
                 gameModeMenuItem = new ToolStripMenuItem("🎮 Game Mode");
@@ -2019,7 +2086,7 @@ namespace MemBai
                 trayMenu.Items.Add(updateItem);
 
                 var whatsNewItem = new ToolStripMenuItem("What's New");
-                whatsNewItem.Click += (s, e) => { try { ShowFromTray(); ShowWhatsNewCurrent(); } catch { } };
+                whatsNewItem.Click += (s, e) => { try { ShowFromTray(false); ShowWhatsNewCurrent(); } catch { } };
                 trayMenu.Items.Add(whatsNewItem);
 
                 updateAutoItem = new ToolStripMenuItem("Check for updates automatically");
@@ -2061,7 +2128,12 @@ namespace MemBai
             catch { trayIcon = null; trayMenu = null; }
         }
 
-        public void ShowFromTray()
+        // v1.5.0: showWhatsNew defaults to true (tray clicks).
+        // Callers that need the window NOW — tray "Clean Now",
+        // the update prompt — pass false, so the What's New
+        // dialog can never pop up in front of what the user
+        // actually asked for.
+        public void ShowFromTray(bool showWhatsNew = true)
         {
             try
             {
@@ -2073,7 +2145,26 @@ namespace MemBai
                 WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
                 Activate();
                 BringToFront();
-                ShowWhatsNewOnce();
+                if (showWhatsNew) ShowWhatsNewOnce();
+            }
+            catch { }
+        }
+
+        // Bring the window forward WITHOUT the What's New dialog
+        // — for the automatic update prompt, which must be seen
+        // even when MemBai is sitting hidden in the tray.
+        private void BringWindowForward()
+        {
+            try
+            {
+                if (!Visible)
+                {
+                    Show();
+                    ShowInTaskbar = true;
+                }
+                WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
+                Activate();
+                BringToFront();
             }
             catch { }
         }
@@ -2095,6 +2186,9 @@ namespace MemBai
         private void MainForm_Load(object sender, EventArgs e)
         {
             try { LayoutAll(); } catch { }
+            // v1.5.0: the hogs list starts refreshing only after
+            // the window has painted once (see RefreshHogs).
+            try { hogsEnabled = true; } catch { }
             try { Settings.RepairStartupPath(); } catch { }
             try
             {
@@ -2107,8 +2201,11 @@ namespace MemBai
                 else
                 {
                     ShowWhatsNewOnce();
-                    MaybeAutoUpdateCheck();
                 }
+                // v1.5.0: no MaybeAutoUpdateCheck() call here any
+                // more — the automatic check is a timer started
+                // in the constructor, so it runs on a tray start
+                // too (see UpdateTimer_Tick).
             }
             catch { }
         }
@@ -2204,6 +2301,7 @@ namespace MemBai
             try { if (refreshTimer != null) refreshTimer.Stop(); } catch { }
             try { if (animTimer != null) animTimer.Stop(); } catch { }
             try { if (fullscreenTimer != null) fullscreenTimer.Stop(); } catch { }
+            try { if (updateTimer != null) updateTimer.Stop(); } catch { }
 
             // Save window size and position for the next start.
             // AUDIT FIX (v1.2): v1.1 saved nothing when closing

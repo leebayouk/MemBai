@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.4.0 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.0 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -18,18 +18,19 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.4.0";
-        public const string AppVersionDisplay = "v1.4.0";
+        public const string AppVersion = "1.5.0";
+        public const string AppVersionDisplay = "v1.5.0";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
         // for v1.3.0 says the same thing in the same words.
         public const string CurrentChangelog =
-            "🧹 Clean Profiles are here! Pick Light (working sets only, fast), Standard (working sets + file cache + modified list), or Super (everything, two passes — the full clean that can free ~1 GB as admin). The Clean button follows your profile.\n" +
-            "🔴 The tray icon now changes colour with your RAM — green when RAM is fine, orange when it is high, red when it is very high. You can see how your PC is doing at a glance, without opening the app.\n" +
-            "🪟 The main window is now smaller by default (800×600) — and the tiny gaming window from v1.3 is gone, the smaller main window replaces it.\n" +
-            "Everything else from v1.3.0 is still here: Game Mode, themes, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "🎨 The colour themes are gone in v1.5.0 — MemBai is green only now, simpler and lighter. The gauge and the tray icon still change colour with your RAM (green / orange / red), because those warn you about high RAM.\n" +
+            "🔄 Automatic update check fixed! MemBai now checks for updates by itself — 20 seconds after it starts, and every 6 hours after that, even while it sits in the tray. Before, it only checked when the window opened, so it never checked on a normal login.\n" +
+            "⚡ Faster and lighter — the gauge, graph and stats reuse their drawing tools instead of making new ones every second, and the top memory hogs list pauses while the app is hidden in the tray.\n" +
+            "🐛 Bug fixes — the clean-history totals now work in every region, the profile buttons can no longer be switched in the middle of a clean, Clean Now from the tray is no longer blocked by the What's New window, and a second copy of MemBai can no longer run next to the first one after a crash.\n" +
+            "Everything else from v1.4.0 is still here: Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.
@@ -77,6 +78,15 @@ namespace MemBai
                     try { if (showEvent != null) showEvent.Set(); } catch { }
                     return;
                 }
+            }
+            catch (AbandonedMutexException ex)
+            {
+                // v1.5.0: the previous copy died without releasing
+                // the mutex (crash / killed in Task Manager). The
+                // old code swallowed this and ran anyway with
+                // mutex == null, so a second copy could run next
+                // to the first one. Take ownership instead.
+                try { mutex = ex.Mutex; createdNew = true; } catch { }
             }
             catch { }
 

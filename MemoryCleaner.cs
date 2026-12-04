@@ -152,6 +152,24 @@ namespace MemBai
         private const uint MemoryPurgeStandbyList = 4;
         private const uint MemoryPurgeLowPriorityStandbyList = 5;
 
+        // v1.5.0: the OS page size never changes while Windows
+        // runs — read it once instead of calling
+        // GetPerformanceInfo twice on every 1-second stats tick.
+        private static long cachedPageSize = 0;
+
+        private static long PageSize()
+        {
+            if (cachedPageSize > 0) return cachedPageSize;
+            try
+            {
+                PERFORMANCE_INFORMATION pi;
+                if (GetPerformanceInfo(out pi, Marshal.SizeOf(typeof(PERFORMANCE_INFORMATION))))
+                    cachedPageSize = pi.PageSize.ToInt64();
+            }
+            catch { }
+            return cachedPageSize > 0 ? cachedPageSize : 4096;
+        }
+
         public static MemoryStats GetStats()
         {
             var stats = new MemoryStats();
@@ -173,6 +191,7 @@ namespace MemBai
                 if (GetPerformanceInfo(out pi, Marshal.SizeOf(typeof(PERFORMANCE_INFORMATION))))
                 {
                     long pageSize = pi.PageSize.ToInt64();
+                    if (cachedPageSize <= 0) cachedPageSize = pageSize;
                     stats.CachedBytes = pi.SystemCache.ToInt64() * pageSize;
                 }
             }
@@ -189,14 +208,7 @@ namespace MemBai
                     if (status == 0)
                     {
                         var info = (SYSTEM_MEMORY_LIST_INFORMATION)Marshal.PtrToStructure(buf, typeof(SYSTEM_MEMORY_LIST_INFORMATION));
-                        long pageSize = 4096;
-                        try
-                        {
-                            PERFORMANCE_INFORMATION pi2;
-                            if (GetPerformanceInfo(out pi2, Marshal.SizeOf(typeof(PERFORMANCE_INFORMATION))))
-                                pageSize = pi2.PageSize.ToInt64();
-                        }
-                        catch { }
+                        long pageSize = PageSize();
                         long standbyPages = 0;
                         if (info.PageCountByPriority != null)
                             foreach (ulong p in info.PageCountByPriority) standbyPages += (long)p;
@@ -537,10 +549,18 @@ namespace MemBai
 
         // ---------- Admin ----------
 
+        // v1.5.0: cached — admin status cannot change for a
+        // running process, so there is no reason to build a fresh
+        // WindowsIdentity + WindowsPrincipal on every call (Clean
+        // used to do that once per pass plus the gate check).
+        private static bool? cachedIsAdmin = null;
+
         public static bool IsAdmin
         {
             get
             {
+                if (cachedIsAdmin.HasValue) return cachedIsAdmin.Value;
+                bool v = false;
                 try
                 {
                     // AUDIT FIX (v1.1): WindowsIdentity is
@@ -550,10 +570,12 @@ namespace MemBai
                     using (WindowsIdentity id = WindowsIdentity.GetCurrent())
                     {
                         WindowsPrincipal p = new WindowsPrincipal(id);
-                        return p.IsInRole(WindowsBuiltInRole.Administrator);
+                        v = p.IsInRole(WindowsBuiltInRole.Administrator);
                     }
                 }
-                catch { return false; }
+                catch { v = false; }
+                cachedIsAdmin = v;
+                return v;
             }
         }
 

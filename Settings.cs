@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace MemBai
 {
@@ -76,25 +77,6 @@ namespace MemBai
         {
             get { return GetBool("MinimizeToTray", true); }
             set { SetBool("MinimizeToTray", value); }
-        }
-
-        // Theme (v1.2.1): Green, Purple, Blue, Red or Gold — same
-        // 5 themes as the GamesBai Launcher. Only the accent
-        // colour changes; the dark background stays the same.
-        // An unknown saved value falls back to Green.
-        public static string Theme
-        {
-            get
-            {
-                string t = Convert.ToString(Get("Theme", "Green"));
-                if (string.IsNullOrEmpty(t)) return "Green";
-                foreach (string n in new string[] { "Green", "Purple", "Blue", "Red", "Gold" })
-                {
-                    if (string.Equals(n, t, StringComparison.OrdinalIgnoreCase)) return n;
-                }
-                return "Green";
-            }
-            set { Set("Theme", value); }
         }
 
         // Clean profile (v1.4.0): Light / Standard / Super.
@@ -174,7 +156,7 @@ namespace MemBai
                         if (!string.IsNullOrEmpty(p)) parts.Add(p);
                     }
                 }
-                parts.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "|" + freedBytes);
+                parts.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "|" + freedBytes);
                 while (parts.Count > 10) parts.RemoveAt(0);
                 Set("CleanHistory", string.Join(";", parts.ToArray()));
             }
@@ -195,8 +177,8 @@ namespace MemBai
                     if (kv.Length != 2) continue;
                     DateTime when;
                     long bytes;
-                    if (!DateTime.TryParseExact(kv[0], "yyyy-MM-dd HH:mm", null,
-                            System.Globalization.DateTimeStyles.None, out when)) continue;
+                    if (!DateTime.TryParseExact(kv[0], "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture,
+                            DateTimeStyles.None, out when)) continue;
                     if (!long.TryParse(kv[1], out bytes)) continue;
                     if (when.Date == DateTime.Today) total += bytes;
                 }
@@ -219,6 +201,22 @@ namespace MemBai
         {
             get { return GetBool("AutoUpdateCheck", true); }
             set { SetBool("AutoUpdateCheck", value); }
+        }
+
+        // v1.5.0: which release tag the updater already offered
+        // today, and on which date — the prompt shows at most
+        // once per day per version (a "Later" click is not
+        // forgotten, but the CHECK still runs and retries).
+        public static string LastUpdatePromptedTag
+        {
+            get { return Convert.ToString(Get("LastUpdatePromptedTag", "")); }
+            set { Set("LastUpdatePromptedTag", value); }
+        }
+
+        public static string LastUpdatePromptedDate
+        {
+            get { return Convert.ToString(Get("LastUpdatePromptedDate", "")); }
+            set { Set("LastUpdatePromptedDate", value); }
         }
 
         // ---- What's New ----

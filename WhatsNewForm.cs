@@ -44,8 +44,8 @@ namespace MemBai
         public WhatsNewForm(string title, string changelogText, bool updateMode)
         {
             Text = title;
-            BackColor = Theme.Bg;
-            ForeColor = Theme.Text;
+            BackColor = Ui.Bg;
+            ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 9);
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterParent;
@@ -59,7 +59,7 @@ namespace MemBai
 
             // ---- Dark header (44px) with drag + square close button ----
             Panel header = new Panel();
-            header.BackColor = Theme.Bg;
+            header.BackColor = Ui.Bg;
             header.Bounds = new Rectangle(0, 0, 480, 44);
             Controls.Add(header);
             header.MouseDown += Header_MouseDown;
@@ -67,7 +67,7 @@ namespace MemBai
             var lblTitle = new Label();
             lblTitle.Text = title;
             lblTitle.Font = new Font("Segoe UI", 12, FontStyle.Bold);
-            lblTitle.ForeColor = Theme.Text;
+            lblTitle.ForeColor = Ui.Text;
             lblTitle.AutoSize = true;
             lblTitle.Location = new Point(14, 11);
             header.Controls.Add(lblTitle);
@@ -77,11 +77,11 @@ namespace MemBai
             btnX.Text = "✕";
             btnX.Font = new Font("Segoe UI", 11);
             btnX.ForeColor = Color.White;
-            btnX.BackColor = Theme.Bg;
+            btnX.BackColor = Ui.Bg;
             btnX.FlatStyle = FlatStyle.Flat;
             btnX.FlatAppearance.BorderSize = 0;
-            btnX.FlatAppearance.MouseOverBackColor = Theme.Red;
-            btnX.FlatAppearance.MouseDownBackColor = Theme.Red;
+            btnX.FlatAppearance.MouseOverBackColor = Ui.Red;
+            btnX.FlatAppearance.MouseDownBackColor = Ui.Red;
             btnX.Size = new Size(44, 44);
             btnX.Location = new Point(436, 0);
             btnX.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -89,7 +89,7 @@ namespace MemBai
 
             // ---- Changelog text (read-only, wrapped, scrollable) ----
             Panel body = new Panel();
-            body.BackColor = Theme.Card;
+            body.BackColor = Ui.Card;
             body.Bounds = new Rectangle(12, 56, 456, 284);
             Controls.Add(body);
 
@@ -99,8 +99,8 @@ namespace MemBai
             txt.ScrollBars = ScrollBars.Vertical;
             txt.WordWrap = true;
             txt.BorderStyle = BorderStyle.None;
-            txt.BackColor = Theme.Card;
-            txt.ForeColor = Theme.Text;
+            txt.BackColor = Ui.Card;
+            txt.ForeColor = Ui.Text;
             txt.Font = new Font("Segoe UI", 10);
             txt.Text = ToPlainText(changelogText);
             txt.Dock = DockStyle.Fill;
@@ -112,11 +112,11 @@ namespace MemBai
                 var btnLater = new Button();
                 btnLater.Text = "Later";
                 btnLater.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-                btnLater.ForeColor = Theme.Text;
-                btnLater.BackColor = Theme.Card2;
+                btnLater.ForeColor = Ui.Text;
+                btnLater.BackColor = Ui.Card2;
                 btnLater.FlatStyle = FlatStyle.Flat;
                 btnLater.FlatAppearance.BorderSize = 1;
-                btnLater.FlatAppearance.BorderColor = Theme.Border;
+                btnLater.FlatAppearance.BorderColor = Ui.Border;
                 btnLater.Size = new Size(100, 36);
                 btnLater.Location = new Point(236, 352);
                 btnLater.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -125,11 +125,11 @@ namespace MemBai
                 var btnUpdate = new Button();
                 btnUpdate.Text = "Update now";
                 btnUpdate.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-                btnUpdate.ForeColor = Theme.AccentText;
-                btnUpdate.BackColor = Theme.Accent;
+                btnUpdate.ForeColor = Ui.AccentText;
+                btnUpdate.BackColor = Ui.Accent;
                 btnUpdate.FlatStyle = FlatStyle.Flat;
                 btnUpdate.FlatAppearance.BorderSize = 0;
-                btnUpdate.FlatAppearance.MouseOverBackColor = Theme.AccentDark;
+                btnUpdate.FlatAppearance.MouseOverBackColor = Ui.AccentDark;
                 btnUpdate.Size = new Size(120, 36);
                 btnUpdate.Location = new Point(348, 352);
                 btnUpdate.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
@@ -140,11 +140,11 @@ namespace MemBai
                 var btnClose = new Button();
                 btnClose.Text = "Close";
                 btnClose.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-                btnClose.ForeColor = Theme.AccentText;
-                btnClose.BackColor = Theme.Accent;
+                btnClose.ForeColor = Ui.AccentText;
+                btnClose.BackColor = Ui.Accent;
                 btnClose.FlatStyle = FlatStyle.Flat;
                 btnClose.FlatAppearance.BorderSize = 0;
-                btnClose.FlatAppearance.MouseOverBackColor = Theme.AccentDark;
+                btnClose.FlatAppearance.MouseOverBackColor = Ui.AccentDark;
                 btnClose.Size = new Size(100, 36);
                 btnClose.Location = new Point(368, 352);
                 btnClose.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -178,7 +178,7 @@ namespace MemBai
             base.OnPaint(e);
             try
             {
-                using (Pen pen = new Pen(Theme.Border, 1))
+                using (Pen pen = new Pen(Ui.Border, 1))
                 {
                     e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
                 }

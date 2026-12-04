@@ -3,6 +3,14 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.5.0
+
+- 🎨 Themes removed — MemBai is green only now, simpler and lighter. Theme picker, theme setting and every colour-switching path are gone; old saved theme values from v1.2.1–v1.4.0 are ignored cleanly on upgrade. The gauge ring and tray icon keep their green / orange / red status colours — those warn you about high RAM, they are not themes.
+- 🔄 Automatic update check fixed — the app never checked by itself in v1.4.0: the check only ran when the window opened visibly (Start with Windows launches with --tray, so it never ran on a normal login), a failed check used up the whole day, and there was no re-check while sitting in the tray. Now a timer started at startup checks 20 seconds in and every 6 hours after that, even hidden in the tray; a failed check does not count as checked and retries on the next tick; the prompt shows at most once per day per version, and the window is brought forward before the prompt so it can actually be seen. Every attempt and result is logged to %LocalAppData%\MemBai\startup.log.
+- ⚡ Optimised without changing any function or animation — cached brushes, pens and fonts in the gauge, graph and stat-card painting; cached tray-icon bitmaps per status colour; the tray icon is only replaced when the status band changes; labels only update when the text changed; the 1-second tick no longer reads the Registry every second; the top memory hogs list skips refreshing while the window is hidden and only rewrites rows that changed; hogs list and clean history load lazily after the first paint; page size cached instead of two GetPerformanceInfo calls per tick; admin status cached once per process.
+- 🐛 Bug fixes — clean-history dates now use a fixed date format, so the "Today" total works in every region (it was always 0 where the date separator is not "-"); profile buttons and the Game Mode toggle are disabled during a clean so the profile cannot change mid-clean; Clean Now from the tray no longer gets blocked by the What's New window; a crashed previous copy can no longer leave a second MemBai running next to the first one (abandoned mutex is now taken over); spamming "Check for updates" no longer launches parallel checks or double prompts; an update accepted in the middle of a clean is offered again after the clean instead of being lost.
+- Everything else from v1.4.0 is unchanged: Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.4.0 — WinForms
 
 - Clean Profiles are here! Pick Light (working sets only, fast), Standard (working sets + file cache + modified list) or Super (everything, two passes — the full clean that can free ~1 GB as admin). The Clean button, tray Clean Now and auto-clean all follow your profile, and the "includes" checkboxes show what each profile does.
