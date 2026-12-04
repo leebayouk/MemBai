@@ -1,13 +1,8 @@
-MemBai v1.2 (WinForms) — what's new:
+MemBai v1.2.1 (WinForms) — what's new:
 
-- Dark title bar — the top bar is now the same dark colour as the rest of the app, with working minimise, maximise and close buttons. Drag the top bar to move the window.
-- App icon fixed — MemBai.exe now shows the green M icon in Explorer, at every size.
-- Automatic updates — MemBai checks for new versions and can update itself. Use "Check for updates" in the tray menu any time.
-- What's New — after an update, the app shows what changed. Open it any time from the tray menu or the "What's new" link in the header.
-- Top memory hogs — the 5 processes using the most RAM, right on the dashboard.
-- Clean history — total RAM freed today and this session, in the bottom bar.
-- Super Clean shows its progress — pass 1 of 2, then pass 2 of 2 — while it works.
-- Auto-clean also runs when free RAM drops below 2 GB.
-- Bug fixes — opening MemBai a second time now brings the window forward instead of doing nothing, the window size is saved correctly when you close from the tray, and small fixes to cleaning and the tray.
+🎨 Themes are here! Pick Green, Purple, Blue, Red or Gold from the swatches in the bottom bar — the whole window repaints at once, no restart. Your pick is remembered.
+🔄 This update is also a test of the automatic updater: if you are reading this after updating from v1.2, the updater worked — it found v1.2.1, showed what's new, downloaded it and swapped it in!
+📖 The README got a friendlier rewrite with emojis, so the project page is easier and more fun to read.
+✨ Everything else from v1.2 is still here: dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 Download: one small MemBai.exe (about 100 KB). No installer — it runs on Windows 10 (.NET Framework 4.8 is built in). For the full Super Clean, right-click and choose "Run as administrator".

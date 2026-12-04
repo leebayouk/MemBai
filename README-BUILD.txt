@@ -1,4 +1,4 @@
-MemBai v1.2 (WinForms) — how to build and release
+MemBai v1.2.1 (WinForms) — how to build and release
 ==================================================
 
 The easy way: GitHub cloud build

@@ -1,69 +1,121 @@
-# MemBai — a fast, modern memory cleaner for Windows
+# 🧹 MemBai — Free Your RAM in One Click!
 
-Free RAM in one click. MemBai shows your memory live, then cleans it
-like MemReduct — with a modern dark dashboard instead of a plain grey
-window.
+**A fast, friendly memory cleaner for Windows.** 👋
 
-## What it does
+MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
+
+> ✨ **New in v1.2.1:** pick your favourite colour! MemBai now has **5 themes** — Green, Purple, Blue, Red and Gold — just like the GamesBai Launcher. 🎨
+
+---
+
+## 💡 What does it do?
+
+Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in case. Over time that piles up and your PC starts to feel slow. MemBai frees that RAM for you, safely, and shows you exactly how much it freed. 📊
 
 | Card | What it shows |
 | --- | --- |
-| Used / Free | How much RAM is in use, and how much is free |
-| Standby | RAM Windows keeps ready to reuse (part of the free RAM) |
-| Cached | RAM used by the file cache (also part of the free RAM) |
+| 💻 **Used / Free** | How much RAM is in use, and how much is free |
+| 🗂️ **Standby** | RAM Windows keeps ready to reuse (part of the free RAM) |
+| 💾 **Cached** | RAM used by the file cache (also part of the free RAM) |
 
-- **Big animated RAM gauge** — green when RAM is fine, orange when it is high, red when it is very high.
-- **Live 60-second graph** — RAM usage over the last minute, updating every second.
-- **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard.
-- **Super Clean button** — frees RAM in two full passes and shows the real freed amount big, like "Freed 0.98 GB".
-- **Auto-clean** — cleans by itself when RAM goes over the limit you set (70%, 80% or 90%), or when free RAM drops below 2 GB.
-- **Clean history** — total RAM freed today and this session, in the bottom bar.
-- **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / Exit.
-- **Automatic updates** — MemBai checks for new versions (once a day at most) and can update itself. After an update it shows a What's New window with what changed.
-- **Dark theme, square design** — the title bar is the same dark colour as the rest of the app.
-- **Tiny and fast** — one small MemBai.exe, about 100 KB. No installer.
+---
 
-## How Super Clean works
+## 🌟 Features
 
-Super Clean runs two full passes, in this order:
+- 🎯 **Big animated RAM gauge** — green when RAM is fine, orange when it's high, red when it's very high. You can tell how your PC is doing at a glance!
+- 📈 **Live 60-second graph** — your RAM usage over the last minute, updating every second.
+- 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard. (Look, no kill button — we just show you who's eating your RAM! 👀)
+- 🧹 **Super Clean button** — frees RAM in two full passes and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
+- 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set (70%, 80% or 90%), or when free RAM drops below 2 GB. Set it and forget it!
+- 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
+- 🎨 **5 themes** — Green 💚, Purple 💜, Blue 💙, Red ❤️ and Gold 💛. Pick one from the swatches in the bottom bar — the whole window repaints instantly, no restart needed. Your pick is remembered!
+- 🔔 **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / Exit.
+- 🔄 **Automatic updates** — MemBai checks for new versions (once a day at most) and can update itself. After an update it shows a What's New window with what changed. ✨
+- 🌙 **Dark theme, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
+- 🪶 **Tiny and fast** — one small MemBai.exe, about 100 KB. No installer, no bloat, no ads.
 
-1. Empties the working set of every process.
-2. Clears the file system cache.
-3. Flushes the modified list, purges the standby list, and purges the low-priority standby list.
-4. Then the whole pass runs once more — the second pass is what frees the big chunk.
+---
 
-The freed amount is measured (free RAM after minus before), never guessed. Checkboxes choose what Super Clean includes: Working sets, Standby list, Modified list, File cache. All on by default.
+## 🧹 How does Super Clean work?
 
-## Admin note — please read this
+Super Clean runs **two full passes**, in this order:
 
-The standby purge is the part that frees around 1 GB on a normal PC (the standby list is usually 1–3 GB), and it needs admin rights. Without admin, Super Clean still empties working sets and clears the file cache, but the freed amount will be small — and the window says so next to the button instead of claiming a full clean. Use "Restart as administrator" (or right-click MemBai.exe and choose "Run as administrator") for the full Super Clean.
+1. 🧽 Empties the working set of every process.
+2. 🗑️ Clears the file system cache.
+3. 💨 Flushes the modified list, purges the standby list, and purges the low-priority standby list.
+4. 🔁 Then the whole pass runs **once more** — the second pass is what frees the big chunk!
 
-## Download / Install
+The freed amount is **measured** (free RAM after minus before), never guessed. Checkboxes choose what Super Clean includes: Working sets, Standby list, Modified list, File cache. All on by default. ✅
 
-Get the latest release here: [MemBai Releases](https://github.com/leebayouk/MemBai/releases)
+---
 
-Download **MemBai.exe** — that is the whole app. No installer, just run it. It needs Windows 10 and .NET Framework 4.8, which is built into Windows 10.
+## 👑 Admin note — please read this!
 
-## Usage
+The standby purge is the part that frees around **1 GB** on a normal PC (the standby list is usually 1–3 GB), and it needs admin rights. 🔐
 
-- Click **Super Clean** to free RAM now. The status line shows the progress ("Cleaning… Pass 1/2 — working sets…").
-- Turn on **Auto-clean** and pick the limit (70%, 80% or 90%) to let it clean by itself.
-- **Minimize to tray** keeps MemBai running in the tray when you minimise it.
-- **Start with Windows** starts MemBai quietly in the tray at login.
-- **Esc** minimises to the tray, **Ctrl+Q** quits.
+Without admin, Super Clean still empties working sets and clears the file cache, but the freed amount will be small — and the window says so next to the button instead of claiming a full clean. Use **"Restart as administrator"** (or right-click MemBai.exe and choose "Run as administrator") for the full Super Clean. 💪
 
-## Requirements
+---
 
-- Windows 10 (or newer)
-- .NET Framework 4.8 (built into Windows 10 — nothing to install)
-- Admin rights for the full Super Clean (standby purge)
+## ⬇️ Download / Install
 
-## Version history
+Get the latest release here: **[MemBai Releases](https://github.com/leebayouk/MemBai/releases)** 🎉
 
+Download **MemBai.exe** — that is the whole app. No installer, just run it! It needs Windows 10 and .NET Framework 4.8, which is built into Windows 10. 🖥️
+
+---
+
+## 🎮 Usage
+
+- Click **Super Clean** 🧹 to free RAM now. The status line shows the progress ("Cleaning… Pass 1/2 — working sets…").
+- Turn on **Auto-clean** 🤖 and pick the limit (70%, 80% or 90%) to let it clean by itself.
+- Pick a **theme** 🎨 from the swatches in the bottom bar — Green, Purple, Blue, Red or Gold!
+- **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it.
+- **Start with Windows** 🚀 starts MemBai quietly in the tray at login.
+- **Esc** minimises to the tray, **Ctrl+Q** quits. ⌨️
+
+---
+
+## 🆕 What's New in v1.2.1
+
+- 🎨 **Themes are here!** Pick Green 💚, Purple 💜, Blue 💙, Red ❤️ or Gold 💛 from the swatches in the bottom bar — the whole window repaints at once, no restart. Your pick is remembered.
+- 🧪 **This update is also a test of the automatic updater:** if you are reading this after updating from v1.2, the updater worked — it found v1.2.1, showed what's new, downloaded it and swapped it in! 🔄
+- 📖 **The README got a friendlier rewrite** with emojis, so the project page is easier and more fun to read. 😊
+- Everything else from v1.2 is still here: dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New. ✨
+
+## 🆕 What's New in v1.2
+
+- 🌙 **Dark title bar** — the top bar is now the same dark colour as the rest of the app, with working minimise, maximise and close buttons. Drag the top bar to move the window.
+- 🖼️ **App icon fixed** — MemBai.exe now shows the green M icon in Explorer, at every size.
+- 🔄 **Automatic updates** — MemBai checks for new versions and can update itself. Use "Check for updates" in the tray menu any time.
+- ✨ **What's New** — after an update, the app shows what changed. Open it any time from the tray menu or the "What's new" link in the header.
+- 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard.
+- 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
+- 📊 **Super Clean shows its progress** — pass 1 of 2, then pass 2 of 2 — while it works.
+- 🤖 **Auto-clean also runs** when free RAM drops below 2 GB.
+- 🐛 **Bug fixes** — opening MemBai a second time now brings the window forward instead of doing nothing, the window size is saved correctly when you close from the tray, and small fixes to cleaning and the tray.
+
+---
+
+## ✅ Requirements
+
+- 🖥️ Windows 10 (or newer)
+- 📦 .NET Framework 4.8 (built into Windows 10 — nothing to install)
+- 👑 Admin rights for the full Super Clean (standby purge)
+
+---
+
+## 📜 Version history
+
+- **v1.2.1** — Themes (Green, Purple, Blue, Red, Gold), friendlier README, updater test release. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.2** — Dark title bar, app icon fixed, automatic updates + What's New, top memory hogs, clean history, Super Clean progress, auto-clean on low free RAM, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.1** — Square corners, top cards no longer cut off, graph draws from the first sample, code audit fixes.
 - **v1.0** — First WinForms release. The WinUI 3 v1.0 build is kept for reference in `winui-v1.0/`.
 
-## Build
+---
 
-See [README-BUILD.txt](README-BUILD.txt). The cloud build runs on GitHub Actions (Windows runner) and uploads `MemBai-WinForms-exe` — one small .exe.
+## 🔨 Build
+
+See [README-BUILD.txt](README-BUILD.txt). The cloud build runs on GitHub Actions (Windows runner) and uploads `MemBai-WinForms-exe` — one small .exe. 💻
+
+Made with 💚 for PCs that deserve a little more free RAM.

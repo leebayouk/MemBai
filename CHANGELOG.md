@@ -3,6 +3,13 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.2.1 — WinForms
+
+- Themes are here! Pick Green, Purple, Blue, Red or Gold from the swatches in the bottom bar — the whole window repaints at once, no restart. Your pick is remembered.
+- This update is also a test of the automatic updater: if you are reading this after updating from v1.2, the updater worked — it found v1.2.1, showed what's new, downloaded it and swapped it in.
+- The README got a friendlier rewrite with emojis, so the project page is easier to read.
+- Everything else from v1.2 is still here: dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.2 — WinForms
 
 - Dark title bar — the top bar is now the same dark colour as the rest of the app, with working minimise, maximise and close buttons. Drag the top bar to move the window.

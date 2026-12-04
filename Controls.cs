@@ -28,6 +28,67 @@ namespace MemBai
         public static readonly Color Red = Color.FromArgb(0xEF, 0x44, 0x44);
         public static readonly Color Blue = Color.FromArgb(0x3B, 0x82, 0xF6);
 
+        // ---- Themes (v1.2.1): same 5 themes as the GamesBai
+        // Launcher — Green, Purple, Blue, Red, Gold. Only the
+        // ACCENT changes; the dark background and cards stay the
+        // same for every theme. Green is the default.
+        // The accent colours match the GamesBai theme colours
+        // (Green is MemBai's own #22C55E green).
+        public static readonly string[] ThemeNames =
+            new string[] { "Green", "Purple", "Blue", "Red", "Gold" };
+        public static string CurrentName = "Green";
+
+        public static Color Accent { get { return AccentFor(CurrentName); } }
+        public static Color AccentDark { get { return AccentDarkFor(CurrentName); } }
+        // Text that sits ON the accent colour (Clean button, logo
+        // letter): white on every theme except Gold, where black
+        // reads much better on the yellow.
+        public static Color AccentText { get { return CurrentName == "Gold" ? Color.Black : Color.White; } }
+
+        public static Color AccentFor(string name)
+        {
+            if (name == "Purple") return Color.FromArgb(0xA8, 0x55, 0xF7);
+            if (name == "Blue") return Color.FromArgb(0x3B, 0x82, 0xF6);
+            if (name == "Red") return Color.FromArgb(0xEF, 0x44, 0x44);
+            if (name == "Gold") return Color.FromArgb(0xEA, 0xB3, 0x08);
+            return Green;
+        }
+
+        public static Color AccentDarkFor(string name)
+        {
+            if (name == "Purple") return Color.FromArgb(0x93, 0x33, 0xEA);
+            if (name == "Blue") return Color.FromArgb(0x25, 0x63, 0xEB);
+            if (name == "Red") return Color.FromArgb(0xDC, 0x26, 0x26);
+            if (name == "Gold") return Color.FromArgb(0xCA, 0x8A, 0x04);
+            return GreenDark;
+        }
+
+        public static bool IsThemeName(string name)
+        {
+            foreach (string n in ThemeNames)
+            {
+                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        public static void Set(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            foreach (string n in ThemeNames)
+            {
+                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    CurrentName = n;
+                    return;
+                }
+            }
+        }
+
+        // Status colour for the gauge ring and the Used bar: green
+        // under 75%, orange 75-85%, red over 85%. This is NOT the
+        // theme accent — it warns about high RAM, so it stays the
+        // same in every theme.
         public static Color ForPercent(double pct)
         {
             if (pct > 85) return Red;
@@ -233,11 +294,11 @@ namespace MemBai
                 float py = padT + (float)(h * (1.0 - pct / 100.0));
                 float x0 = padL + w - 40;
                 if (x0 < padL) x0 = padL;
-                using (Pen line = new Pen(Theme.Green, 2))
+                using (Pen line = new Pen(Theme.Accent, 2))
                 {
                     g.DrawLine(line, x0, py, padL + w, py);
                 }
-                using (SolidBrush dot = new SolidBrush(Theme.Green))
+                using (SolidBrush dot = new SolidBrush(Theme.Accent))
                 {
                     g.FillEllipse(dot, padL + w - 3, py - 3, 6, 6);
                 }
@@ -262,24 +323,25 @@ namespace MemBai
                     area.AddLine(pts[pts.Length - 1], new PointF(pts[pts.Length - 1].X, baseY));
                     area.AddLine(new PointF(pts[pts.Length - 1].X, baseY), new PointF(pts[0].X, baseY));
                     area.CloseFigure();
-                    // Gradient fill: solid green at the top, fading
+                    // Gradient fill: solid accent at the top, fading
                     // to transparent at the bottom of the plot.
+                    Color ac = Theme.Accent;
                     using (LinearGradientBrush fill = new LinearGradientBrush(
                         new Rectangle(padL, padT, w, h),
-                        Color.FromArgb(80, 0x22, 0xC5, 0x5E),
-                        Color.FromArgb(0, 0x22, 0xC5, 0x5E),
+                        Color.FromArgb(80, ac.R, ac.G, ac.B),
+                        Color.FromArgb(0, ac.R, ac.G, ac.B),
                         LinearGradientMode.Vertical))
                     {
                         g.FillPath(fill, area);
                     }
                 }
-                using (Pen line = new Pen(Theme.Green, 2))
+                using (Pen line = new Pen(Theme.Accent, 2))
                 {
                     g.DrawLines(line, pts);
                 }
 
                 PointF last = pts[pts.Length - 1];
-                using (SolidBrush dot = new SolidBrush(Theme.Green))
+                using (SolidBrush dot = new SolidBrush(Theme.Accent))
                 {
                     g.FillEllipse(dot, last.X - 3, last.Y - 3, 6, 6);
                 }

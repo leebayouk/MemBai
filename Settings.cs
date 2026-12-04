@@ -70,6 +70,25 @@ namespace MemBai
             set { SetBool("MinimizeToTray", value); }
         }
 
+        // Theme (v1.2.1): Green, Purple, Blue, Red or Gold — same
+        // 5 themes as the GamesBai Launcher. Only the accent
+        // colour changes; the dark background stays the same.
+        // An unknown saved value falls back to Green.
+        public static string Theme
+        {
+            get
+            {
+                string t = Convert.ToString(Get("Theme", "Green"));
+                if (string.IsNullOrEmpty(t)) return "Green";
+                foreach (string n in new string[] { "Green", "Purple", "Blue", "Red", "Gold" })
+                {
+                    if (string.Equals(n, t, StringComparison.OrdinalIgnoreCase)) return n;
+                }
+                return "Green";
+            }
+            set { Set("Theme", value); }
+        }
+
         // Super Clean options — all on by default.
         public static bool CleanWorkingSets
         {

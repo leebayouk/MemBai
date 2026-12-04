@@ -8,10 +8,19 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.2 (WinForms) — the main window. Dark theme, green
-    // accent, same dashboard as the WinUI version: big RAM gauge on
-    // the left, Used / Free / Standby / Cached cards, a live
-    // 60-second graph, top memory hogs and a Super Clean button.
+    // MemBai v1.2.1 (WinForms) — the main window. Dark theme, same
+    // dashboard as the WinUI version: big RAM gauge on the left,
+    // Used / Free / Standby / Cached cards, a live 60-second
+    // graph, top memory hogs and a Super Clean button.
+    //
+    // v1.2.1 changes:
+    //   - THEMES: same 5 themes as the GamesBai Launcher — Green,
+    //     Purple, Blue, Red, Gold. Five square swatches in the
+    //     bottom bar; clicking one repaints the whole window at
+    //     once (logo, Clean button, Freed text, graph, standby
+    //     bar, links, What's New buttons). Saved in the Registry.
+    //     The gauge ring keeps its status colours (green / orange
+    //     / red by RAM level) so it still warns about high RAM.
     //
     // v1.2 changes (from user feedback on v1.1):
     //   - CUSTOM DARK TITLE BAR: the white Windows title bar is
@@ -79,8 +88,12 @@ namespace MemBai
         private SquarePanel optionsCard;
         private SquarePanel graphCard;
         private SquarePanel hogsCard;
+        private SquarePanel logoBox;
+        private Label logoLetter;
         private Label lblVer;
         private Label lblOver;
+        private Label lblTheme;
+        private Button[] themeSwatches = new Button[5];
         private LinkLabel lnkWhatsNew;
         private Button btnMin;
         private Button btnMax;
@@ -430,21 +443,23 @@ namespace MemBai
             header.MouseDown += Surface_MouseDown;
 
             var logoBox = new SquarePanel();
-            logoBox.BackColor = Theme.Green;
+            logoBox.BackColor = Theme.Accent;
             logoBox.Location = new Point(16, 10);
             logoBox.Size = new Size(36, 36);
             header.Controls.Add(logoBox);
             logoBox.MouseDown += Surface_MouseDown;
+            this.logoBox = logoBox;
             var logoLetter = new Label();
             logoLetter.Text = "M";
             logoLetter.Font = new Font("Segoe UI", 18, FontStyle.Bold);
-            logoLetter.ForeColor = Color.White;
+            logoLetter.ForeColor = Theme.AccentText;
             logoLetter.BackColor = Color.Transparent;
             logoLetter.AutoSize = false;
             logoLetter.TextAlign = ContentAlignment.MiddleCenter;
             logoLetter.Dock = DockStyle.Fill;
             logoBox.Controls.Add(logoLetter);
             logoLetter.MouseDown += Surface_MouseDown;
+            this.logoLetter = logoLetter;
 
             var lblTitle = new Label();
             lblTitle.Text = "MemBai";
@@ -467,9 +482,9 @@ namespace MemBai
             lnkWhatsNew = new LinkLabel();
             lnkWhatsNew.Text = "What's new";
             lnkWhatsNew.Font = new Font("Segoe UI", 9);
-            lnkWhatsNew.LinkColor = Theme.Green;
-            lnkWhatsNew.ActiveLinkColor = Theme.GreenDark;
-            lnkWhatsNew.VisitedLinkColor = Theme.Green;
+            lnkWhatsNew.LinkColor = Theme.Accent;
+            lnkWhatsNew.ActiveLinkColor = Theme.AccentDark;
+            lnkWhatsNew.VisitedLinkColor = Theme.Accent;
             lnkWhatsNew.LinkBehavior = LinkBehavior.HoverUnderline;
             lnkWhatsNew.AutoSize = true;
             lnkWhatsNew.TabStop = false;
@@ -563,6 +578,43 @@ namespace MemBai
             chkStartup.AutoSize = true;
             chkStartup.CheckedChanged += (s, e) => { try { Settings.StartWithWindows = chkStartup.Checked; } catch { } };
             bottom.Controls.Add(chkStartup);
+
+            // ---- Theme picker (v1.2.1): same 5 themes as the
+            // GamesBai Launcher. Five square colour swatches in
+            // the bottom bar — click one and the whole window
+            // repaints at once, no restart. The selected swatch
+            // gets a white border.
+            lblTheme = new Label();
+            lblTheme.Text = "Theme:";
+            lblTheme.ForeColor = Theme.Muted;
+            lblTheme.AutoSize = true;
+            bottom.Controls.Add(lblTheme);
+
+            for (int i = 0; i < Theme.ThemeNames.Length; i++)
+            {
+                string name = Theme.ThemeNames[i];
+                var sw = new Button();
+                sw.Text = "";
+                sw.Size = new Size(22, 22);
+                sw.FlatStyle = FlatStyle.Flat;
+                sw.FlatAppearance.BorderSize = 1;
+                sw.FlatAppearance.BorderColor = Theme.Border;
+                sw.BackColor = Theme.AccentFor(name);
+                sw.Cursor = Cursors.Hand;
+                sw.Tag = name;
+                if (tip != null) tip.SetToolTip(sw, name);
+                sw.Click += (s, e) =>
+                {
+                    try
+                    {
+                        string n = (string)((Button)s).Tag;
+                        ApplyTheme(n);
+                    }
+                    catch { }
+                };
+                bottom.Controls.Add(sw);
+                themeSwatches[i] = sw;
+            }
 
             lblStatus = new Label();
             lblStatus.Text = "Ready";
@@ -684,11 +736,11 @@ namespace MemBai
             btnClean = new Button();
             btnClean.Text = "Super Clean";
             btnClean.Font = new Font("Segoe UI", 13, FontStyle.Bold);
-            btnClean.ForeColor = Color.White;
-            btnClean.BackColor = Theme.Green;
+            btnClean.ForeColor = Theme.AccentText;
+            btnClean.BackColor = Theme.Accent;
             btnClean.FlatStyle = FlatStyle.Flat;
             btnClean.FlatAppearance.BorderSize = 0;
-            btnClean.FlatAppearance.MouseOverBackColor = Theme.GreenDark;
+            btnClean.FlatAppearance.MouseOverBackColor = Theme.AccentDark;
             btnClean.Cursor = Cursors.Hand;
             btnClean.Click += (s, e) => { DoClean(false); };
             leftCard.Controls.Add(btnClean);
@@ -697,7 +749,7 @@ namespace MemBai
             lblFreed.Name = "lblFreed";
             lblFreed.Text = "Freed —";
             lblFreed.Font = new Font("Segoe UI", 20, FontStyle.Bold);
-            lblFreed.ForeColor = Theme.Green;
+            lblFreed.ForeColor = Theme.Accent;
             lblFreed.TextAlign = ContentAlignment.MiddleCenter;
             leftCard.Controls.Add(lblFreed);
 
@@ -719,11 +771,11 @@ namespace MemBai
             btnAdmin = new Button();
             btnAdmin.Text = "Restart as administrator";
             btnAdmin.Font = new Font("Segoe UI", 9, FontStyle.Bold);
-            btnAdmin.ForeColor = Theme.Green;
+            btnAdmin.ForeColor = Theme.Accent;
             btnAdmin.BackColor = Theme.Card2;
             btnAdmin.FlatStyle = FlatStyle.Flat;
             btnAdmin.FlatAppearance.BorderSize = 1;
-            btnAdmin.FlatAppearance.BorderColor = Theme.Green;
+            btnAdmin.FlatAppearance.BorderColor = Theme.Accent;
             btnAdmin.Cursor = Cursors.Hand;
             btnAdmin.Click += (s, e) =>
             {
@@ -951,8 +1003,10 @@ namespace MemBai
         // Bottom bar: all controls share one vertical centre (Y=21
         // in the 64px bar), so Auto-clean / "when over" / dropdown /
         // Minimize to tray / Start with Windows sit on one line.
-        // "Ready" status is on its own line below, left-aligned;
-        // the totals line is on the same line, right-aligned.
+        // The theme label + 5 swatches follow on the same line
+        // (v1.2.1). "Ready" status is on its own line below,
+        // left-aligned; the totals line is on the same line,
+        // right-aligned.
         private void LayoutBottom()
         {
             if (bottom == null) return;
@@ -967,9 +1021,86 @@ namespace MemBai
             chkTray.Location = new Point(x, cy - chkTray.Height / 2);
             x += chkTray.Width + 16;
             chkStartup.Location = new Point(x, cy - chkStartup.Height / 2);
+            x += chkStartup.Width + 16;
+            // Theme picker: label + 5 square swatches on the same
+            // baseline as the other bottom-bar controls.
+            if (lblTheme != null)
+            {
+                lblTheme.Location = new Point(x, cy - lblTheme.Height / 2);
+                x += lblTheme.Width + 8;
+            }
+            for (int i = 0; i < themeSwatches.Length; i++)
+            {
+                if (themeSwatches[i] == null) continue;
+                themeSwatches[i].Location = new Point(x, cy - themeSwatches[i].Height / 2);
+                x += themeSwatches[i].Width + 6;
+            }
             lblStatus.Location = new Point(16, 40);
             if (lblTotals != null)
                 lblTotals.Location = new Point(bottom.Width - 16 - lblTotals.PreferredWidth, 40);
+        }
+
+        // ---- Themes (v1.2.1) ----
+        //
+        // Applies a theme and repaints the WHOLE window at once —
+        // no restart. Only the accent changes (logo box, Clean
+        // button + hover, Freed text, admin button, What's-new
+        // link, graph line + area, standby bar); the dark
+        // background and cards stay the same in every theme, and
+        // the gauge ring keeps its status colours (green / orange /
+        // red by RAM level) so it still warns about high RAM.
+        // The choice is saved in the Registry and loaded on start.
+        private void ApplyTheme(string name)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(name) || !Theme.IsThemeName(name)) name = "Green";
+                Theme.Set(name);
+                Settings.Theme = name;
+
+                if (logoBox != null) logoBox.BackColor = Theme.Accent;
+                if (logoLetter != null) logoLetter.ForeColor = Theme.AccentText;
+                if (lnkWhatsNew != null)
+                {
+                    lnkWhatsNew.LinkColor = Theme.Accent;
+                    lnkWhatsNew.ActiveLinkColor = Theme.AccentDark;
+                    lnkWhatsNew.VisitedLinkColor = Theme.Accent;
+                }
+                if (btnClean != null)
+                {
+                    btnClean.BackColor = Theme.Accent;
+                    btnClean.ForeColor = Theme.AccentText;
+                    btnClean.FlatAppearance.MouseOverBackColor = Theme.AccentDark;
+                }
+                if (lblFreed != null) lblFreed.ForeColor = Theme.Accent;
+                if (btnAdmin != null)
+                {
+                    btnAdmin.ForeColor = Theme.Accent;
+                    btnAdmin.FlatAppearance.BorderColor = Theme.Accent;
+                }
+                // Admin note is accent-coloured when running as
+                // admin; orange when it is warning about admin.
+                if (lblAdmin != null && MemoryCleaner.IsAdmin) lblAdmin.ForeColor = Theme.Accent;
+                // Selected swatch gets a white border, the rest a
+                // plain dark border.
+                for (int i = 0; i < themeSwatches.Length; i++)
+                {
+                    if (themeSwatches[i] == null) continue;
+                    string n = (string)themeSwatches[i].Tag;
+                    bool sel = string.Equals(n, Theme.CurrentName, StringComparison.OrdinalIgnoreCase);
+                    themeSwatches[i].BackColor = Theme.AccentFor(n);
+                    themeSwatches[i].FlatAppearance.BorderSize = sel ? 2 : 1;
+                    themeSwatches[i].FlatAppearance.BorderColor = sel ? Color.White : Theme.Border;
+                }
+                // Recolour the standby bar to the new accent, then
+                // repaint everything that draws in accent colours.
+                try { RefreshStats(); } catch { }
+                try { if (graph != null) graph.Invalidate(); } catch { }
+                try { if (gauge != null) gauge.Invalidate(); } catch { }
+                try { if (header != null) header.Invalidate(); } catch { }
+                try { Invalidate(); } catch { }
+            }
+            catch { }
         }
 
         private void UpdateTotalsLabel()
@@ -988,6 +1119,7 @@ namespace MemBai
 
         private void LoadSettingsToUI()
         {
+            try { ApplyTheme(Settings.Theme); } catch { }
             try { chkAutoClean.Checked = Settings.AutoClean; } catch { }
             try { cmbThreshold.SelectedIndex = Settings.Threshold == 70 ? 0 : Settings.Threshold == 90 ? 2 : 1; } catch { }
             try
@@ -1022,7 +1154,7 @@ namespace MemBai
             {
                 if (MemoryCleaner.IsAdmin)
                 {
-                    lblAdmin.ForeColor = Theme.Green;
+                    lblAdmin.ForeColor = Theme.Accent;
                     lblAdmin.Text = "Running as administrator — full Super Clean ready.";
                     btnAdmin.Visible = false;
                 }
@@ -1113,7 +1245,7 @@ namespace MemBai
 
             SetBar(lblUsed, stats.UsedPercent / 100.0, Theme.ForPercent(stats.UsedPercent));
             SetBar(lblFree, stats.TotalBytes > 0 ? (double)stats.AvailableBytes / stats.TotalBytes : 0, Theme.Blue);
-            SetBar(lblStandby, stats.StandbyBytes.HasValue && stats.TotalBytes > 0 ? (double)stats.StandbyBytes.Value / stats.TotalBytes : 0, Theme.Green);
+            SetBar(lblStandby, stats.StandbyBytes.HasValue && stats.TotalBytes > 0 ? (double)stats.StandbyBytes.Value / stats.TotalBytes : 0, Theme.Accent);
             SetBar(lblCached, stats.TotalBytes > 0 ? (double)stats.CachedBytes / stats.TotalBytes : 0, Theme.Muted);
 
             history.Add(stats.UsedPercent);
@@ -1304,7 +1436,7 @@ namespace MemBai
                 try
                 {
                     lblFreed.Text = "Freed " + freed;
-                    lblFreed.ForeColor = Theme.Green;
+                    lblFreed.ForeColor = Theme.Accent;
                 }
                 catch { }
                 try
