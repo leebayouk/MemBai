@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>MemBai</RootNamespace>
     <AssemblyName>MemBai</AssemblyName>
-    <Version>1.5.2</Version>
+    <Version>1.5.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <Nullable>disable</Nullable>

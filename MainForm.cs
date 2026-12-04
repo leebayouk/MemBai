@@ -111,7 +111,6 @@ namespace MemBai
     {
         private bool startInTray;
         private bool cleaning = false;
-        private bool trayBalloonShown = false;
         private DateTime lastAutoClean = DateTime.MinValue;
         private string autoCleanReason = "";
         private long sessionFreedBytes = 0;
@@ -140,6 +139,32 @@ namespace MemBai
         private bool trayClickPending = false;
         private bool trayMenuOpen = false;
         private bool trayRightDown = false;
+        // v1.5.3: tray/menu state for the real right-click fix.
+        // lastRightDownUtc guards BalloonTipClicked (a balloon
+        // dismissed by a right-click must not open the window).
+        // menuOpenedWhileHidden + showRequestedDuringMenu let
+        // the menu's Closed handler re-assert "hidden" when the
+        // form was hidden before the menu opened.
+        private DateTime lastRightDownUtc = DateTime.MinValue;
+        private bool menuOpenedWhileHidden = false;
+        private bool showRequestedDuringMenu = false;
+        // v1.5.3: update-check bookkeeping. lastUpdateCheckUtc
+        // is when the last check STARTED (not the daily stamp);
+        // lastUpdateCheckFailed + lastUpdateCheckError say why
+        // it failed, so the tray menu can show it and the
+        // timer can retry soon instead of in 6 hours.
+        private DateTime lastUpdateCheckUtc = DateTime.MinValue;
+        private bool lastUpdateCheckFailed = false;
+        private string lastUpdateCheckError = "";
+        private string lastUpdateCheckTag = "";
+        private string lastUpdateBalloonTag = "";
+        private string lastUpdateBalloonDate = "";
+        private ToolStripMenuItem updateStatusItem;
+        // v1.5.3: true when this start follows an update (the
+        // --updated flag from update.bat, or the Registry flag
+        // the old version set). The window must pop up then.
+        private bool startAfterUpdate = false;
+        private bool shownHandled = false;
         // v1.5.2: what a balloon click should do. "show" opens
         // the window (the "still running" and clean-done
         // balloons); "update" opens the update prompt for the
@@ -336,7 +361,14 @@ namespace MemBai
             FormClosing += MainForm_FormClosing;
             Resize += MainForm_Resize;
             Load += MainForm_Load;
+            Shown += MainForm_Shown;
             KeyDown += MainForm_KeyDown;
+            // v1.5.3: after an update the window must pop up on
+            // first start — even if it would otherwise start
+            // hidden in the tray. The flag comes from update.bat
+            // (--updated) or the Registry (set by the old version
+            // before it handed over to the updater).
+            try { startAfterUpdate = Program.StartAfterUpdate || Settings.ShowAfterUpdate; } catch { }
 
             // No auto-clean in the first 60 seconds after start:
             // the app must not clean the moment it opens when RAM
@@ -2072,6 +2104,18 @@ namespace MemBai
         // successful check stamps the day. The prompt shows at
         // most once per day per version. Every attempt and result
         // is logged to %LocalAppData%\\MemBai\\startup.log.
+        // v1.5.3: the CHECK and the PROMPT are now decoupled.
+        // Before, a successful morning check stamped the day, so
+        // a release published that afternoon was never seen until
+        // tomorrow — and a FAILED check at login (network not up
+        // yet) waited a full 6 hours before retrying. That is why
+        // the auto-update "did not find new updates": the check
+        // ran once, at the worst moment, then went quiet.
+        // Now the CHECK runs every 6 hours no matter what, a
+        // failed check retries in 15 minutes, and the once-a-day
+        // rule applies ONLY to the prompt (see UpdateCheckDone).
+        // A stashed update is offered again here, but the balloon
+        // for one version goes out at most once a day.
         private void UpdateTimer_Tick(object sender, EventArgs e)
         {
             try
@@ -2080,14 +2124,25 @@ namespace MemBai
                     updateTimer.Interval = 6 * 60 * 60 * 1000;
                 if (pendingUpdateRel != null && !whatsNewOpen && !cleaning)
                 {
-                    UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
-                    pendingUpdateRel = null;
-                    UpdateCheckDone(rel, false);
+                    string tagToday = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    if (!string.Equals(lastUpdateBalloonTag, pendingUpdateRel.Tag, StringComparison.OrdinalIgnoreCase) ||
+                        lastUpdateBalloonDate != tagToday)
+                    {
+                        UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
+                        pendingUpdateRel = null;
+                        UpdateCheckDone(rel, false);
+                    }
                     return;
                 }
                 if (!Settings.AutoUpdateCheck) return;
-                string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                if (Settings.LastUpdateCheck == today) return;
+                if (lastUpdateCheckFailed)
+                {
+                    // Failed last time (often: no network yet at
+                    // login) — retry in 15 minutes, not 6 hours.
+                    if ((DateTime.UtcNow - lastUpdateCheckUtc).TotalMinutes < 15) return;
+                }
+                else if (lastUpdateCheckUtc != DateTime.MinValue &&
+                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalHours < 6) return;
                 RunAutoUpdateCheck();
             }
             catch { }
@@ -2098,6 +2153,7 @@ namespace MemBai
             try
             {
                 if (updateCheckInFlight) return;
+                lastUpdateCheckUtc = DateTime.UtcNow;
                 Program.LogStartup("Update check: auto check started");
                 CheckForUpdates(false);
             }
@@ -2114,11 +2170,20 @@ namespace MemBai
                 if (updateCheckInFlight) return;
                 updateCheckInFlight = true;
                 if (manual) Program.LogStartup("Update check: manual check started");
+                lastUpdateCheckUtc = DateTime.UtcNow;
                 Task.Run(() =>
                 {
                     UpdateChecker.ReleaseInfo rel = null;
                     try { rel = UpdateChecker.GetLatestRelease(); }
-                    catch { rel = null; }
+                    catch (Exception ex)
+                    {
+                        // v1.5.3: keep the REAL reason — before,
+                        // every failure collapsed to "no release
+                        // info" with no reason, so nobody could
+                        // tell a TLS failure from no internet.
+                        lastUpdateCheckError = ex.Message;
+                        rel = null;
+                    }
                     if (IsDisposed) { updateCheckInFlight = false; return; }
                     try
                     {
@@ -2137,18 +2202,29 @@ namespace MemBai
             {
                 if (rel == null)
                 {
-                    // v1.5.0: a FAILED check does not count as
-                    // checked — LastUpdateCheck is untouched, so
-                    // the next timer tick retries instead of
-                    // waiting until tomorrow.
-                    Program.LogStartup("Update check: failed (no release info) — will retry later");
+                    // v1.5.3: a FAILED check does not count as
+                    // checked, and it retries in 15 minutes (see
+                    // UpdateTimer_Tick) — not tomorrow, not in
+                    // 6 hours. The reason is logged and shown in
+                    // the tray menu, so the check is provable.
+                    lastUpdateCheckFailed = true;
+                    if (string.IsNullOrEmpty(lastUpdateCheckError)) lastUpdateCheckError = "no release info";
+                    Program.LogStartup("Update check: failed (" + lastUpdateCheckError + ") — will retry in 15 min");
+                    try { RefreshUpdateMenuItem(); } catch { }
                     if (manual)
-                        MessageBox.Show(this, "Could not check for updates. Check your internet and try again.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(this, "Could not check for updates (" + lastUpdateCheckError + "). Check your internet and try again.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                // A successful check stamps the day — even when
-                // there is no newer version.
+                // A successful check stamps the day and clears
+                // the failure flag — even when there is no newer
+                // version. The 6-hour spacing is kept in
+                // UpdateTimer_Tick from lastUpdateCheckUtc.
+                lastUpdateCheckFailed = false;
+                lastUpdateCheckError = "";
+                lastUpdateCheckUtc = DateTime.UtcNow;
+                lastUpdateCheckTag = rel.Tag;
                 try { Settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } catch { }
+                try { RefreshUpdateMenuItem(); } catch { }
                 if (!UpdateChecker.IsNewer(Program.AppVersion, rel.Tag))
                 {
                     Program.LogStartup("Update check: no update (latest " + rel.Tag + ")");
@@ -2205,7 +2281,19 @@ namespace MemBai
                     }
                     else
                     {
+                        // One balloon per version per day — the
+                        // timer re-offers a stashed update, but
+                        // it must not nag with a balloon every 6h.
+                        string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                         pendingUpdateRel = rel;
+                        if (string.Equals(lastUpdateBalloonTag, rel.Tag, StringComparison.OrdinalIgnoreCase) &&
+                            lastUpdateBalloonDate == today)
+                        {
+                            Program.LogStartup("Update check: found " + rel.Tag + " — already ballooned today, staying quiet");
+                            return;
+                        }
+                        lastUpdateBalloonTag = rel.Tag;
+                        lastUpdateBalloonDate = today;
                         Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon instead of popping up");
                         ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
                         return;
@@ -2311,6 +2399,11 @@ namespace MemBai
                 // can show What's New once when it first starts.
                 Settings.PendingWhatsNew = rel.Tag;
                 Settings.PendingWhatsNewBody = rel.Body ?? "";
+                // v1.5.3: remember that the next start follows
+                // an update — the new version must pop its window
+                // up (see MainForm_Shown). A Registry flag, so it
+                // survives a reboot between update and restart.
+                Settings.ShowAfterUpdate = true;
             }
             catch { }
             try
@@ -2359,6 +2452,14 @@ namespace MemBai
                 var updateItem = new ToolStripMenuItem("Check for updates");
                 updateItem.Click += (s, e) => { try { CheckForUpdates(true); } catch { } };
                 trayMenu.Items.Add(updateItem);
+
+                // v1.5.3: visible proof the automatic check ran.
+                // Shows the last check time and the latest version
+                // found, or the failure reason — so "it never
+                // checks" can be checked in the tray menu itself.
+                updateStatusItem = new ToolStripMenuItem("Last update check: never");
+                updateStatusItem.Enabled = false;
+                trayMenu.Items.Add(updateStatusItem);
 
                 var whatsNewItem = new ToolStripMenuItem("What's New");
                 whatsNewItem.Click += (s, e) => { try { ShowFromTray(false); ShowWhatsNewCurrent(); } catch { } };
@@ -2429,14 +2530,21 @@ namespace MemBai
                 trayMenu.Opening += (s, e) =>
                 {
                     trayMenuOpen = true;
+                    menuOpenedWhileHidden = !Visible;
+                    showRequestedDuringMenu = false;
                     try { if (trayClickTimer != null) trayClickTimer.Stop(); } catch { }
                     trayClickPending = false;
                 };
-                trayMenu.Closed += (s, e) => { trayMenuOpen = false; };
+                // v1.5.3: MouseDown(Right) only records WHEN the
+                // right button went down — a balloon click that
+                // arrives just after a right-click is the balloon
+                // being dismissed by that click, not a real click
+                // on the balloon (see BalloonTipClicked below).
                 trayIcon.MouseDown += (s, e) =>
                 {
                     if (e.Button == MouseButtons.Right)
                     {
+                        lastRightDownUtc = DateTime.UtcNow;
                         trayRightDown = true;
                         try { if (trayClickTimer != null) trayClickTimer.Stop(); } catch { }
                         trayClickPending = false;
@@ -2466,30 +2574,61 @@ namespace MemBai
                     {
                         if (trayClickTimer != null) trayClickTimer.Stop();
                         trayClickPending = false;
-                        ShowFromTray();
+                        ShowWindow("tray-double-click");
                     }
                     catch { }
                 };
-                // v1.5.2: a balloon click now does what THAT
-                // balloon was for. The "still running" and
-                // clean-done balloons open the window; the
-                // "update available" balloon opens the update
-                // prompt for the stashed release instead.
+                // v1.5.3: menu Closed re-asserts "hidden". The
+                // menu is a top-level window owned by the form's
+                // handle; whatever Windows does while it is up,
+                // the form must end hidden if it was hidden when
+                // the menu opened and nothing during the menu
+                // asked to show it.
+                trayMenu.Closed += (s, e) =>
+                {
+                    trayMenuOpen = false;
+                    try
+                    {
+                        if (menuOpenedWhileHidden && !showRequestedDuringMenu && !Visible)
+                        {
+                            Hide();
+                            ShowInTaskbar = false;
+                            Program.LogStartup("Tray: menu closed — window kept hidden");
+                        }
+                    }
+                    catch { }
+                };
+                // v1.5.3: a balloon click only counts when it is
+                // a REAL click on the balloon. Ignore it while
+                // the tray menu is open, or within 1 second of a
+                // right MouseDown — that is the balloon being
+                // dismissed by the right-click, and it used to
+                // pop the window up (the v1.5.2 bug in disguise:
+                // close to tray -> "still running" balloon pops
+                // -> right-click the icon -> BalloonTipClicked
+                // -> ShowFromTray). The "still running" balloon
+                // itself is gone in v1.5.3 (HideToTray no longer
+                // shows it), so only clean-done and
+                // update-available balloons remain, and both are
+                // guarded here.
                 trayIcon.BalloonTipClicked += (s, e) =>
                 {
                     try
                     {
+                        if (trayMenuOpen) return;
+                        if ((DateTime.UtcNow - lastRightDownUtc).TotalMilliseconds < 1000) return;
                         if (balloonAction == "update" && pendingUpdateRel != null)
                         {
                             UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
                             pendingUpdateRel = null;
-                            BringWindowForward();
+                            ShowWindow("balloon-update");
                             UpdateCheckDone(rel, false);
                         }
                         else ShowFromTray();
                     }
                     catch { }
                 };
+                try { RefreshUpdateMenuItem(); } catch { }
             }
             catch { trayIcon = null; trayMenu = null; }
         }
@@ -2513,11 +2652,20 @@ namespace MemBai
         // the update prompt — pass false, so the What's New
         // dialog can never pop up in front of what the user
         // actually asked for.
-        public void ShowFromTray(bool showWhatsNew = true)
+        // v1.5.3: the ONLY place that makes the window visible.
+        // Every show path routes through here, and every call is
+        // logged with its caller name — so the startup log proves
+        // exactly what showed the window, instead of guessing
+        // after the fact. Nothing else in this file may call
+        // Show(), set ShowInTaskbar = true, or Activate() on the
+        // main form.
+        public void ShowWindow(string caller)
         {
             try
             {
-                Show();
+                Program.LogStartup("ShowWindow: " + caller + " (was Visible=" + Visible + ")");
+                showRequestedDuringMenu = true;
+                if (!Visible) Show();
                 ShowInTaskbar = true;
                 // Restore the state it had before it was minimised:
                 // v1.1 always restored to Normal, so a maximised
@@ -2525,11 +2673,30 @@ namespace MemBai
                 WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
                 Activate();
                 BringToFront();
-                // v1.5.2: back to full speed at once, with one
-                // immediate full refresh (the tray-light mode may
-                // have left the labels up to 5 seconds stale).
+                // Back to full speed at once, with one immediate
+                // full refresh (the tray-light mode may have left
+                // the labels up to 5 seconds stale).
                 try { UpdateTimerModes(); } catch { }
                 try { RefreshStats(); } catch { }
+            }
+            catch { }
+        }
+
+        public void ShowFromTray(bool showWhatsNew = true)
+        {
+            try
+            {
+                ShowWindow("ShowFromTray");
+                // A stashed update is offered the moment the user
+                // opens the window on purpose — instead of waiting
+                // for the next 6-hour timer tick.
+                if (pendingUpdateRel != null && !whatsNewOpen && !cleaning)
+                {
+                    UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
+                    pendingUpdateRel = null;
+                    UpdateCheckDone(rel, false);
+                    return;
+                }
                 if (showWhatsNew) ShowWhatsNewOnce();
             }
             catch { }
@@ -2540,18 +2707,33 @@ namespace MemBai
         // even when MemBai is sitting hidden in the tray.
         private void BringWindowForward()
         {
+            try { ShowWindow("BringWindowForward"); } catch { }
+        }
+
+        // v1.5.3: rewrite the tray menu's update-status line
+        // after every check — the proof the automatic check ran.
+        private void RefreshUpdateMenuItem()
+        {
             try
             {
-                if (!Visible)
+                if (updateStatusItem == null) return;
+                string s;
+                if (lastUpdateCheckFailed)
                 {
-                    Show();
-                    ShowInTaskbar = true;
+                    string why = string.IsNullOrEmpty(lastUpdateCheckError) ? "no connection" : lastUpdateCheckError;
+                    s = "Last update check: failed — " + why;
                 }
-                WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
-                Activate();
-                BringToFront();
-                try { UpdateTimerModes(); } catch { }
-                try { RefreshStats(); } catch { }
+                else if (lastUpdateCheckUtc == DateTime.MinValue)
+                {
+                    s = "Last update check: never";
+                }
+                else
+                {
+                    s = "Last update check: " + lastUpdateCheckUtc.ToLocalTime().ToString("HH:mm") + "  •  Latest: " +
+                        (string.IsNullOrEmpty(lastUpdateCheckTag) ? "?" : lastUpdateCheckTag);
+                }
+                if (s.Length > 90) s = s.Substring(0, 90);
+                updateStatusItem.Text = s;
             }
             catch { }
         }
@@ -2585,15 +2767,18 @@ namespace MemBai
             try { Settings.RepairStartupPath(); } catch { }
             try
             {
-                if (startInTray)
+                // v1.5.3: after an update the window must pop up
+                // on first start — so a post-update start never
+                // hides to the tray, even with --tray / Start
+                // with Windows. What's New is shown from Shown
+                // now (see MainForm_Shown): a modal dialog owned
+                // by a not-yet-visible form is fragile, and the
+                // form must be visible first.
+                if (startInTray && !startAfterUpdate && !Settings.ShowAfterUpdate)
                 {
                     Hide();
                     WindowState = FormWindowState.Minimized;
                     ShowInTaskbar = false;
-                }
-                else
-                {
-                    ShowWhatsNewOnce();
                 }
                 // v1.5.0: no MaybeAutoUpdateCheck() call here any
                 // more — the automatic check is a timer started
@@ -2604,6 +2789,37 @@ namespace MemBai
             // v1.5.2: a tray start goes straight to the light
             // timer mode (stats every 5s, no gauge/graph work).
             try { UpdateTimerModes(); } catch { }
+        }
+
+        // v1.5.3: first-start work happens here, not in Load —
+        // Shown fires AFTER the form is visible, so a modal
+        // What's New dialog is owned by a visible window.
+        private void MainForm_Shown(object sender, EventArgs e)
+        {
+            try
+            {
+                if (shownHandled) return;
+                shownHandled = true;
+                // After an update, ALWAYS show the window and
+                // What's New on first start — even if the app
+                // would otherwise start hidden in the tray. The
+                // flag is set by the old version (Registry, so
+                // it survives a reboot) and by update.bat
+                // (--updated). It is cleared here, so only the
+                // first start after the update pops up.
+                bool afterUpdate = false;
+                try { afterUpdate = startAfterUpdate; if (Settings.ShowAfterUpdate) afterUpdate = true; } catch { }
+                if (afterUpdate)
+                {
+                    try { Settings.ShowAfterUpdate = false; } catch { }
+                    Program.LogStartup("First start after update — showing window + What's New");
+                    ShowWindow("post-update");
+                    ShowWhatsNewOnce();
+                    return;
+                }
+                if (!startInTray) ShowWhatsNewOnce();
+            }
+            catch { }
         }
 
         private void MainForm_Resize(object sender, EventArgs e)
@@ -2623,11 +2839,6 @@ namespace MemBai
                 {
                     Hide();
                     ShowInTaskbar = false;
-                    if (!trayBalloonShown)
-                    {
-                        trayBalloonShown = true;
-                        ShowBalloon("MemBai", "MemBai is still running here — click the tray icon to open it.");
-                    }
                 }
             }
             catch { }
@@ -2669,11 +2880,15 @@ namespace MemBai
                 // v1.5.2: switch to the light timer mode now —
                 // stats every 5s, no gauge/graph/hogs work.
                 try { UpdateTimerModes(); } catch { }
-                if (!trayBalloonShown)
-                {
-                    trayBalloonShown = true;
-                    ShowBalloon("MemBai", "MemBai is still running here — click the tray icon to open it.");
-                }
+                // v1.5.3: NO "still running" balloon here any
+                // more. That balloon was the real right-click
+                // bug in disguise: it popped up the moment the
+                // app closed to the tray, and right-clicking the
+                // tray icon dismissed it — which fired
+                // BalloonTipClicked and popped the window up.
+                // The tray icon itself is proof the app is
+                // still running. Balloons are now only for
+                // clean-done and update-available.
             }
             catch { }
         }

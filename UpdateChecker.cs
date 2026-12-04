@@ -83,10 +83,18 @@ namespace MemBai
 
         // Asks GitHub for the latest release. Returns null when there
         // is no release yet, no internet, or any error at all.
+        // v1.5.3: TLS 1.2, set here as well as in Program.Main
+        // — the check must not depend on one call site.
+        private static void EnsureTls12()
+        {
+            try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls; } catch { }
+        }
+
         public static ReleaseInfo GetLatestRelease()
         {
             try
             {
+                EnsureTls12();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(ReleasesApiUrl);
                 req.Method = "GET";
                 req.UserAgent = "MemBai";
@@ -98,8 +106,27 @@ namespace MemBai
                     return ParseReleaseJson(r.ReadToEnd());
                 }
             }
-            catch (WebException) { return null; }
-            catch { return null; }
+            catch (WebException ex)
+            {
+                // v1.5.3: log the REAL reason (HTTP status +
+                // message) instead of a bare null — before, a
+                // TLS handshake failure and "no internet" looked
+                // identical, so the auto-check failure could
+                // never be diagnosed from the log.
+                try
+                {
+                    string st = "";
+                    try { HttpWebResponse r = ex.Response as HttpWebResponse; if (r != null) st = " HTTP " + (int)r.StatusCode; } catch { }
+                    Program.LogStartup("Update check: GitHub request failed" + st + ": " + ex.Message);
+                }
+                catch { }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                try { Program.LogStartup("Update check: failed: " + ex.Message); } catch { }
+                return null;
+            }
         }
 
         // Parses only the fields we need out of the release JSON:
@@ -183,6 +210,7 @@ namespace MemBai
                 string dir = Path.Combine(Path.GetTempPath(), "MemBai-update");
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, AssetName);
+                EnsureTls12();
                 using (WebClient wc = new WebClient())
                 {
                     wc.Headers.Add("User-Agent", "MemBai");
@@ -209,14 +237,35 @@ namespace MemBai
                 string bat = Path.Combine(dir, "update.bat");
                 StringBuilder sb = new StringBuilder();
                 sb.AppendLine("@echo off");
+                sb.AppendLine("set \"LOG=%TEMP%\\MemBai-update\\update.log\"");
+                sb.AppendLine("echo [%DATE% %TIME%] updater started >> \"%LOG%\"");
                 sb.AppendLine("set \"NEWFILE=" + downloadedExe + "\"");
                 sb.AppendLine("set \"TARGET=" + currentExe + "\"");
                 sb.AppendLine("set \"PROC=" + procName + "\"");
                 sb.AppendLine(":wait");
                 sb.AppendLine("tasklist /FI \"IMAGENAME eq %PROC%\" 2>nul | find /I \"%PROC%\" >nul");
                 sb.AppendLine("if %ERRORLEVEL%==0 (ping -n 2 127.0.0.1 >nul & goto wait)");
-                sb.AppendLine("move /Y \"%NEWFILE%\" \"%TARGET%\"");
+                sb.AppendLine("echo [%DATE% %TIME%] old process gone, swapping >> \"%LOG%\"");
+                sb.AppendLine("set TRIES=0");
+                sb.AppendLine(":move");
+                sb.AppendLine("move /Y \"%NEWFILE%\" \"%TARGET%\" >> \"%LOG%\" 2>&1");
+                sb.AppendLine("if %ERRORLEVEL%==0 goto swapped");
+                sb.AppendLine("set /A TRIES+=1");
+                sb.AppendLine("if %TRIES% GEQ 10 goto failed");
+                sb.AppendLine("ping -n 2 127.0.0.1 >nul");
+                sb.AppendLine("goto move");
+                sb.AppendLine(":failed");
+                sb.AppendLine("echo [%DATE% %TIME%] swap FAILED after 10 tries >> \"%LOG%\"");
                 sb.AppendLine("start \"\" \"%TARGET%\"");
+                sb.AppendLine("del \"%~f0\"");
+                sb.AppendLine("exit /b 0");
+                sb.AppendLine(":swapped");
+                sb.AppendLine("echo [%DATE% %TIME%] swapped OK, starting new version >> \"%LOG%\"");
+                // v1.5.3: the new version starts with --updated,
+                // so it knows to pop its window up and show
+                // What's New — instead of possibly starting
+                // hidden in the tray with no window at all.
+                sb.AppendLine("start \"\" \"%TARGET%\" --updated");
                 sb.AppendLine("del \"%~f0\"");
                 File.WriteAllText(bat, sb.ToString(), Encoding.ASCII);
                 ProcessStartInfo psi = new ProcessStartInfo();

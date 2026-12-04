@@ -1,15 +1,15 @@
-## 👋 What's New in MemBai v1.5.2
+## 👋 What's New in MemBai v1.5.3
 
-Hi! MemBai v1.5.2 is here — the tray finally behaves, and the app is lighter while it sits in the tray. 💚
+Hi! MemBai v1.5.3 is here — this one fixes the three tray + update bugs properly, after v1.5.2 missed them. 💚
 
-### 🖱️ Tray right-click fixed!
-Right-clicking the tray icon while the app is closed to the tray no longer pops the main window up — it shows only the tray menu, as it should. (The cause was the automatic update prompt forcing the window forward whenever an update was found. Now an update found while hidden shows a small balloon instead — click it when you want the update.) Left-click on the tray icon now toggles the window: show it when hidden, hide it when visible. Double-click shows it at once.
+### 🖱️ Tray right-click really fixed!
+Right-clicking the tray icon while the app is closed to the tray now only shows the tray menu — the window stays hidden, for real this time. The real causes were found this time: when the app closed to the tray it popped up a "still running" balloon, and right-clicking the icon dismissed that balloon — which opened the window. That balloon is gone now, and when the tray menu closes, the window is put back to hidden if it was hidden before. Left-click still toggles the window, double-click still opens it at once. And every time the window shows, it is written to the log, so we can prove what opened it.
 
-### 🪶 Lighter in the tray
-While the window is hidden, MemBai now checks RAM every 5 seconds instead of every second, and does no graph, gauge or hogs work at all. The gauge animation and the fullscreen check also stop when they have nothing to do. Auto-clean, the tray icon colour and the tooltip still work in the tray. Showing the window restores full speed at once.
+### 🔄 Automatic updates really fixed!
+The app checks for updates by itself now, properly: a failed check retries in 15 minutes instead of waiting 6 hours, and the check runs every 6 hours even after a morning check found nothing — so an update published later that day is found the same day. The check now uses TLS 1.2 and writes the real reason into the log when it fails, instead of failing silently. The tray menu now shows when the last check ran and what it found ("Last update check: 14:32 • Latest: v1.5.3"), so you can see the check actually happened. A balloon about an update now appears at most once a day per version.
 
-### 🐛 More bugs fixed
-The Windows desktop no longer counts as a fullscreen game, so Game Mode no longer pauses auto-clean while you just sit on the desktop. The long status line can no longer run under the "Today / Session" totals at the smallest window size. Update-check dates now use a fixed format, so changing regions cannot confuse the daily check.
+### 🪟 Window pops up after an update!
+When an update finishes, the new version now always opens its window and shows What's New once — even if it would otherwise start hidden in the tray. The update now passes a flag to the new version and writes it down, so it survives a restart too.
 
 ### 💚 Everything else is still here
 About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.

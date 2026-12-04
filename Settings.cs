@@ -219,6 +219,16 @@ namespace MemBai
             set { Set("LastUpdatePromptedDate", value); }
         }
 
+        // v1.5.3: set by the OLD version just before it hands
+        // over to the updater — the new version must pop its
+        // window up on first start, even from a tray start.
+        // Cleared by the new version once it has shown itself.
+        public static bool ShowAfterUpdate
+        {
+            get { return GetBool("ShowAfterUpdate", false); }
+            set { SetBool("ShowAfterUpdate", value); }
+        }
+
         // ---- What's New ----
 
         // Version that already showed What's New ("1.2.0") — the

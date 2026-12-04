@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.2:** 🖱️ **Tray right-click fixed!** — right-clicking the tray icon shows only the tray menu, no more pop-up window. Plus: lighter in the tray! 🪶
+> ✨ **New in v1.5.3:** 🖱️ **Tray right-click really fixed!** — the window stays hidden now. Plus: automatic updates really fixed, and the window pops up after an update! 🔄🪟
 
 ---
 
@@ -34,7 +34,7 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
 - 🔔 **Minimise to tray** — left-click the tray icon to show or hide the window, right-click it for Show / Clean Now / Check for updates / What's New / About MemBai / Exit.
 - 👆 **About MemBai** — click the green M logo in the top-left corner (or the version number, or About MemBai in the tray menu) to see who made MemBai and how it was built! 💚
-- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every 6 hours, even while it sits in the tray — and can update itself. When an update is found while the window is open, it shows a What's New prompt; while the window is hidden in the tray, it shows a small balloon instead — click it when you want the update. When there is no update it stays silent. After an update it shows a What's New window with what changed. ✨
+- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every 6 hours, even while it sits in the tray — and can update itself. A failed check retries in 15 minutes. The tray menu shows when the last check ran and what it found. When an update is found while the window is open, it shows a What's New prompt; while the window is hidden in the tray, it shows a small balloon instead (at most once a day) — click it when you want the update. When there is no update it stays silent. After an update the new version always opens its window and shows a What's New window with what changed. ✨
 - 🌙 **Dark, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
 - 🪶 **Tiny and fast** — one small MemBai.exe, about 110 KB. No installer, no bloat, no ads.
 
@@ -88,6 +88,13 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.3
+
+- 🖱️ **Tray right-click really fixed!** — right-clicking the tray icon while the app is closed to the tray now only shows the tray menu, and the window stays hidden. The real causes were found this time: the "still running" balloon popped up when the app closed, and right-clicking the icon dismissed that balloon — which opened the window. That balloon is gone now, and the menu closing puts the window back to hidden. Left-click still toggles, double-click still opens it at once.
+- 🔄 **Automatic updates really fixed!** — a failed check now retries in 15 minutes, and the check runs every 6 hours even after a morning check found nothing, so an update published later that day is found the same day. The tray menu now shows when the last check ran and what it found. An update balloon appears at most once a day per version.
+- 🪟 **Window pops up after an update!** — when an update finishes, the new version always opens its window and shows What's New once, even if it would otherwise start hidden in the tray.
+- 💚 Everything else from v1.5.2 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.2
 
@@ -154,6 +161,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.3** — Tray right-click really fixed, automatic updates really fixed, window pops up after an update. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.2** — Tray right-click fixed, lighter in the tray, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.1** — About MemBai (click the green M logo to meet the makers). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.0** — Themes removed (green only), automatic update check fixed, faster and lighter, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
