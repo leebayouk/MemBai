@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -30,6 +32,32 @@ namespace MemBai
     //     always-on-top gaming window from v1.3 is REMOVED —
     //     the smaller main window replaces it. No more second
     //     window, header button, tray item or Ctrl+M for it.
+    //
+    // v1.5.2 changes:
+    //   - TRAY RIGHT-CLICK FIX: right-clicking the tray icon while
+    //     the app is closed to the tray no longer pops the window
+    //     up — it shows only the tray menu. Root cause: the
+    //     MouseClick left-button guard was already correct, but the
+    //     automatic update prompt called BringWindowForward()
+    //     unconditionally, so the window was yanked out of the
+    //     tray ~20s after startup whenever an update was found —
+    //     exactly when the app had just been closed to the tray.
+    //     An automatic update found while hidden now shows a
+    //     balloon instead ("click here to update"); only the
+    //     user's click on it brings the window forward. Tray
+    //     clicks are also hardened: debounced left-click toggle
+    //     (show if hidden, hide if visible), double-click shows
+    //     at once, and a right-click / open menu can never
+    //     trigger the toggle.
+    //   - LIGHTER IN THE TRAY: stats run every 5s (not 1s) while
+    //     hidden, with no graph / gauge / label work; the gauge
+    //     animation timer stops when settled and when hidden; the
+    //     fullscreen check only runs while Game Mode is ON.
+    //   - BUG HUNT: desktop no longer counts as fullscreen (Game
+    //     Mode used to pause auto-clean while the user just sat
+    //     on the desktop), status line can no longer run under
+    //     the totals at 780px wide, update-check dates are now
+    //     culture-proof.
     //
     // v1.5.0 changes:
     //   - COLOUR THEMES REMOVED: the 5 themes from v1.2.1 are
@@ -101,6 +129,22 @@ namespace MemBai
         private bool applyingProfile = false;
         private Icon trayStatusIcon = null;
         private int lastTrayStatus = -1;
+        // v1.5.2: tray click handling. A plain MouseClick cannot
+        // tell a single click from the first half of a double
+        // click, and a right-click must never show the window —
+        // so a left click is debounced (220ms one-shot timer):
+        // a double-click cancels it and shows at once, a single
+        // click toggles the window, and a right-click or an open
+        // menu cancels the pending toggle outright.
+        private Timer trayClickTimer;
+        private bool trayClickPending = false;
+        private bool trayMenuOpen = false;
+        private bool trayRightDown = false;
+        // v1.5.2: what a balloon click should do. "show" opens
+        // the window (the "still running" and clean-done
+        // balloons); "update" opens the update prompt for the
+        // release stashed in pendingUpdateRel.
+        private string balloonAction = "show";
         private Timer fullscreenTimer;
         // Automatic update check (v1.5.0): a timer, not a
         // one-shot call in Load — see UpdateTimer_Tick.
@@ -205,6 +249,12 @@ namespace MemBai
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        // v1.5.2: the desktop window's class name — its rect
+        // covers the whole screen, so without this check the
+        // desktop counts as a "fullscreen game" and Game Mode
+        // pauses auto-clean while the user just sits on it.
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
         private const int WM_NCLBUTTONDOWN = 0xA1;
@@ -320,7 +370,12 @@ namespace MemBai
             updateTimer.Tick += UpdateTimer_Tick;
             updateTimer.Start();
 
-            RefreshStats();
+            // v1.5.2: force the full first paint — RefreshStats
+            // takes the light (tray-only) path while the form is
+            // not visible yet, and the form is not visible in the
+            // constructor, so without this the labels would show
+            // "—" until the first 1-second tick.
+            RefreshStats(true);
         }
 
         // WS_EX_COMPOSITED: Windows double-buffers the whole window
@@ -1222,6 +1277,27 @@ namespace MemBai
             lblStatus.Location = new Point(16, 40);
             if (lblTotals != null)
                 lblTotals.Location = new Point(bottom.Width - 16 - lblTotals.PreferredWidth, 40);
+            // v1.5.2: the status line shares Y=40 with the
+            // right-aligned totals, and a long status ("Super
+            // Clean done — freed 0.98 GB. Standby purge did not
+            // run; try Run as administrator.") ran UNDER the
+            // totals at 780px wide. Cap the status width so it
+            // ellipsises instead of overlapping.
+            CapStatusWidth();
+        }
+
+        // v1.5.2: keep the status text left of the totals line.
+        private void CapStatusWidth()
+        {
+            try
+            {
+                if (lblStatus == null || bottom == null) return;
+                lblStatus.AutoEllipsis = true;
+                int totalsW = (lblTotals != null) ? lblTotals.PreferredWidth : 0;
+                int maxW = Math.Max(80, bottom.Width - 32 - totalsW - 8);
+                lblStatus.MaximumSize = new Size(maxW, 0);
+            }
+            catch { }
         }
 
         // ---- Clean Profiles (v1.4.0) ----
@@ -1323,6 +1399,9 @@ namespace MemBai
                 gameModeOn = on;
                 Settings.GameMode = on;
                 UpdateGameModeUI();
+                // v1.5.2: the fullscreen timer only runs while
+                // Game Mode is ON (see UpdateTimerModes).
+                try { UpdateTimerModes(); } catch { }
                 if (on)
                 {
                     if (runClean)
@@ -1367,13 +1446,17 @@ namespace MemBai
             catch { }
         }
 
-        // Fullscreen check, every 2 seconds. Only the status line
-        // changes when the state flips — the auto-clean gate itself
-        // lives in RefreshTimer_Tick.
+        // Fullscreen check, every 2 seconds while Game Mode is
+        // ON (UpdateTimerModes stops this timer when Game Mode is
+        // off — polling the foreground window for a feature that
+        // is off was pure waste). Only the status line changes
+        // when the state flips — the auto-clean gate itself lives
+        // in RefreshTimer_Tick.
         private void FullscreenTimer_Tick(object sender, EventArgs e)
         {
             try
             {
+                if (!gameModeOn) return;
                 bool fs = IsFullscreenForeground();
                 if (fs == fullscreenNow) return;
                 fullscreenNow = fs;
@@ -1395,6 +1478,11 @@ namespace MemBai
         // (a fullscreen game). Read-only: no hooking, no killing.
         // Fails safe — any error means "not fullscreen", so
         // auto-clean keeps working exactly as before.
+        // v1.5.2: the Windows desktop itself fills the screen, so
+        // its window (Progman / WorkerW) used to count as a
+        // fullscreen game — with Game Mode ON, auto-clean paused
+        // forever while the user just sat on the desktop. The
+        // desktop and the taskbar are excluded by class name.
         private bool IsFullscreenForeground()
         {
             try
@@ -1402,6 +1490,19 @@ namespace MemBai
                 IntPtr h = GetForegroundWindow();
                 if (h == IntPtr.Zero) return false;
                 if (h == Handle) return false;
+                try
+                {
+                    StringBuilder cls = new StringBuilder(256);
+                    if (GetClassName(h, cls, cls.Capacity) > 0)
+                    {
+                        string c = cls.ToString();
+                        if (string.Equals(c, "Progman", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(c, "WorkerW", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(c, "Shell_TrayWnd", StringComparison.OrdinalIgnoreCase))
+                            return false;
+                    }
+                }
+                catch { }
                 RECT r;
                 if (!GetWindowRect(h, out r)) return false;
                 if (r.Right - r.Left <= 0 || r.Bottom - r.Top <= 0) return false;
@@ -1425,6 +1526,9 @@ namespace MemBai
                     "  •  Session: " + MemoryCleaner.FormatFreedGB(sessionFreedBytes);
                 if (bottom != null)
                     lblTotals.Location = new Point(bottom.Width - 16 - lblTotals.PreferredWidth, 40);
+                // The totals just got wider/narrower — re-cap the
+                // status line so it still cannot run under them.
+                try { CapStatusWidth(); } catch { }
             }
             catch { }
         }
@@ -1518,6 +1622,36 @@ namespace MemBai
             catch { }
         }
 
+        // v1.5.2: timer speeds follow visibility. When the window
+        // is hidden in the tray (or minimised), the user cannot
+        // see the gauge, graph or hogs — so stats run every 5
+        // seconds instead of 1 (tray icon, tooltip and the
+        // auto-clean gate only), the gauge animation stops, and
+        // the fullscreen check stops too unless Game Mode is ON
+        // (it is the only thing that needs it). Showing the
+        // window restores full speed at once, with one immediate
+        // full refresh. Auto-clean still works in the tray — it
+        // is checked on every (5-second) tick from latestStats.
+        private void UpdateTimerModes()
+        {
+            try
+            {
+                bool vis = Visible && WindowState != FormWindowState.Minimized;
+                if (refreshTimer != null) refreshTimer.Interval = vis ? 1000 : 5000;
+                if (animTimer != null)
+                {
+                    if (!vis) animTimer.Stop();
+                    else if (Math.Abs(targetPct - displayedPct) > 0.1) animTimer.Start();
+                }
+                if (fullscreenTimer != null)
+                {
+                    if (gameModeOn) fullscreenTimer.Start();
+                    else fullscreenTimer.Stop();
+                }
+            }
+            catch { }
+        }
+
         private void AnimTimer_Tick(object sender, EventArgs e)
         {
             try
@@ -1530,15 +1664,57 @@ namespace MemBai
                     gauge.Percent = displayedPct;
                     gauge.Invalidate();
                 }
+                else
+                {
+                    // v1.5.2: settled — stop the timer instead of
+                    // waking up 20 times a second to do nothing.
+                    // RefreshStats restarts it when the target
+                    // moves again.
+                    try { animTimer.Stop(); } catch { }
+                }
             }
             catch { }
         }
 
-        private void RefreshStats()
+        private void RefreshStats(bool forceFull = false)
         {
             MemoryCleaner.MemoryStats stats = MemoryCleaner.GetStats();
             latestStats = stats;
             targetPct = stats.UsedPercent;
+
+            int pctInt = (int)Math.Round(stats.UsedPercent);
+
+            // Tray tooltip: current % + last freed amount. Only
+            // update it when the rounded % changes, so it does not
+            // flicker while the user hovers the tray icon. Needed
+            // even when hidden — the tooltip IS the visible part
+            // in the tray.
+            if (pctInt != lastTooltipPct)
+            {
+                lastTooltipPct = pctInt;
+                try
+                {
+                    if (trayIcon != null)
+                    {
+                        string tipText = "MemBai — " + pctInt + "% used";
+                        if (!string.IsNullOrEmpty(lastFreedText)) tipText += "  •  Freed " + lastFreedText;
+                        if (tipText.Length > 63) tipText = tipText.Substring(0, 63);
+                        trayIcon.Text = tipText;
+                    }
+                }
+                catch { }
+            }
+            // Tray icon colour follows the same % (green / orange
+            // / red) — updated here, once a second at most.
+            try { UpdateTrayIcon(stats.UsedPercent); } catch { }
+
+            // v1.5.2 LIGHT MODE: while the window is hidden in
+            // the tray (or minimised), the graph, gauge, stat
+            // cards and bars are invisible — skip all of that
+            // work. The numbers above (tray icon + tooltip) and
+            // latestStats (for the auto-clean gate in the timer
+            // tick) are all the hidden mode needs.
+            if (!forceFull && (!Visible || WindowState == FormWindowState.Minimized)) return;
 
             SetStatValue(lblUsed, unitUsed, stats.UsedBytes);
             SetStatValue(lblFree, unitFree, stats.AvailableBytes);
@@ -1547,7 +1723,6 @@ namespace MemBai
             // v1.5.0: only touch the label (and measure its width)
             // when the rounded % actually changed — it was measured
             // and re-laid-out on every 1-second tick before.
-            int pctInt = (int)Math.Round(stats.UsedPercent);
             if (pctInt != lastLivePctInt)
             {
                 lastLivePctInt = pctInt;
@@ -1569,6 +1744,13 @@ namespace MemBai
                 gauge.Percent = displayedPct;
                 gauge.Invalidate();
             }
+            // v1.5.2: restart the gauge animation when the target
+            // moved — the timer stops itself once settled (see
+            // AnimTimer_Tick), so it only runs while animating.
+            if (Math.Abs(displayedPct - targetPct) >= 0.1)
+            {
+                try { if (animTimer != null && !animTimer.Enabled) animTimer.Start(); } catch { }
+            }
 
             SetBar(barUsed, stats.UsedPercent / 100.0, Ui.ForPercent(stats.UsedPercent));
             SetBar(barFree, stats.TotalBytes > 0 ? (double)stats.AvailableBytes / stats.TotalBytes : 0, Ui.Blue);
@@ -1579,28 +1761,6 @@ namespace MemBai
             while (history.Count > 60) history.RemoveAt(0);
             graph.History = history;
             graph.Invalidate();
-
-            // Tray tooltip: current % + last freed amount. Only
-            // update it when the rounded % changes, so it does not
-            // flicker while the user hovers the tray icon.
-            if (pctInt != lastTooltipPct)
-            {
-                lastTooltipPct = pctInt;
-                try
-                {
-                    if (trayIcon != null)
-                    {
-                        string tipText = "MemBai — " + pctInt + "% used";
-                        if (!string.IsNullOrEmpty(lastFreedText)) tipText += "  •  Freed " + lastFreedText;
-                        if (tipText.Length > 63) tipText = tipText.Substring(0, 63);
-                        trayIcon.Text = tipText;
-                    }
-                }
-                catch { }
-            }
-            // Tray icon colour follows the same % (green / orange
-            // / red) — updated here, once a second at most.
-            try { UpdateTrayIcon(stats.UsedPercent); } catch { }
         }
 
         private void SetStatValue(Label valueLabel, Label unitLabel, long bytes)
@@ -1770,7 +1930,13 @@ namespace MemBai
                 {
                     try
                     {
-                        if (IsDisposed || !IsHandleCreated) return;
+                        // v1.5.2: no progress UI while hidden in
+                        // the tray — nobody can see the status
+                        // line, and the final refresh after the
+                        // clean covers it. (The BeginInvoke itself
+                        // was cheap, but it woke the UI thread on
+                        // every step for nothing.)
+                        if (IsDisposed || !IsHandleCreated || !Visible) return;
                         BeginInvoke((Action)(() =>
                         {
                             try { if (cleaning) lblStatus.Text = "Cleaning…  " + MemoryCleaner.ProfileDisplayName(prof) + " — Pass " + pass + "/" + total + " — " + step + "…"; } catch { }
@@ -1920,7 +2086,7 @@ namespace MemBai
                     return;
                 }
                 if (!Settings.AutoUpdateCheck) return;
-                string today = DateTime.Now.ToString("yyyy-MM-dd");
+                string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 if (Settings.LastUpdateCheck == today) return;
                 RunAutoUpdateCheck();
             }
@@ -1982,7 +2148,7 @@ namespace MemBai
                 }
                 // A successful check stamps the day — even when
                 // there is no newer version.
-                try { Settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd"); } catch { }
+                try { Settings.LastUpdateCheck = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } catch { }
                 if (!UpdateChecker.IsNewer(Program.AppVersion, rel.Tag))
                 {
                     Program.LogStartup("Update check: no update (latest " + rel.Tag + ")");
@@ -1991,10 +2157,17 @@ namespace MemBai
                     return;
                 }
                 Program.LogStartup("Update check: found " + rel.Tag);
+                string ver = rel.Tag.StartsWith("v") ? rel.Tag : "v" + rel.Tag;
+                string body = string.IsNullOrEmpty(rel.Body) ? Program.CurrentChangelog : rel.Body;
                 if (!manual)
                 {
                     // At most one prompt per day per version.
-                    string today = DateTime.Now.ToString("yyyy-MM-dd");
+                    // v1.5.2: InvariantCulture — "yyyy-MM-dd" uses
+                    // the current culture's date separator, so a
+                    // locale change could make the stored date and
+                    // today's date disagree (same class of bug as
+                    // the v1.5.0 clean-history locale fix).
+                    string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     if (string.Equals(Settings.LastUpdatePromptedTag, rel.Tag, StringComparison.OrdinalIgnoreCase) &&
                         Settings.LastUpdatePromptedDate == today)
                     {
@@ -2011,17 +2184,38 @@ namespace MemBai
                     Program.LogStartup("Update check: dialog already open — update stashed for later");
                     return;
                 }
-                // Bring the window forward FIRST — the old code
-                // showed the prompt with a hidden tray window as
-                // its owner, so it could never be seen.
-                try { BringWindowForward(); } catch { }
-                string ver = rel.Tag.StartsWith("v") ? rel.Tag : "v" + rel.Tag;
-                string body = string.IsNullOrEmpty(rel.Body) ? Program.CurrentChangelog : rel.Body;
+                // v1.5.2: NEVER yank the window out of the tray
+                // for an AUTOMATIC check. v1.5.0 brought the window
+                // forward unconditionally here, so the window popped
+                // out of the tray ~20s after startup whenever an
+                // update was found — exactly when the app had just
+                // been closed to the tray, so from the user's side
+                // it looked like right-clicking the tray icon did
+                // it. Now an automatic check found while the window
+                // is hidden shows a balloon instead; only the user's
+                // click on that balloon brings the window forward
+                // and shows the prompt. A MANUAL check (the user
+                // asked from the tray menu) still brings the window
+                // forward, because the user asked for it.
+                if (!Visible)
+                {
+                    if (manual)
+                    {
+                        try { BringWindowForward(); } catch { }
+                    }
+                    else
+                    {
+                        pendingUpdateRel = rel;
+                        Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon instead of popping up");
+                        ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
+                        return;
+                    }
+                }
                 DialogResult r = ShowWhatsNewDialog("MemBai " + ver + " is available", body, true);
                 if (r != DialogResult.OK)
                 {
                     // "Later" — do not nag about this version again today.
-                    try { Settings.LastUpdatePromptedTag = rel.Tag; Settings.LastUpdatePromptedDate = DateTime.Now.ToString("yyyy-MM-dd"); } catch { }
+                    try { Settings.LastUpdatePromptedTag = rel.Tag; Settings.LastUpdatePromptedDate = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } catch { }
                     return;
                 }
                 if (cleaning)
@@ -2203,14 +2397,115 @@ namespace MemBai
                 trayIcon.Text = "MemBai — click to open";
                 trayIcon.ContextMenuStrip = trayMenu;
                 trayIcon.Visible = true;
+                // v1.5.2 TRAY CLICKS — hardened. The old code only
+                // had a MouseClick handler with a left-button
+                // guard. That guard was correct, but it had three
+                // holes: (1) a left click only ever SHOWED the
+                // window (it never toggled it back to the tray);
+                // (2) a double-click fired ShowFromTray twice;
+                // (3) nothing stopped a click that arrived while
+                // the tray menu was opening from acting on the
+                // window. Now: a left click is debounced (220ms
+                // one-shot) — a double-click cancels the pending
+                // single click and shows at once, a single click
+                // toggles (show if hidden/minimised, hide if
+                // visible). A right-click, and any click while
+                // the menu is open, does nothing at all — the
+                // menu is the only thing a right-click shows.
+                trayClickTimer = new Timer();
+                trayClickTimer.Interval = 220;
+                trayClickTimer.Tick += (s, e) =>
+                {
+                    try
+                    {
+                        trayClickTimer.Stop();
+                        if (!trayClickPending) return;
+                        trayClickPending = false;
+                        if (trayMenuOpen || trayRightDown) return;
+                        ToggleTrayWindow();
+                    }
+                    catch { }
+                };
+                trayMenu.Opening += (s, e) =>
+                {
+                    trayMenuOpen = true;
+                    try { if (trayClickTimer != null) trayClickTimer.Stop(); } catch { }
+                    trayClickPending = false;
+                };
+                trayMenu.Closed += (s, e) => { trayMenuOpen = false; };
+                trayIcon.MouseDown += (s, e) =>
+                {
+                    if (e.Button == MouseButtons.Right)
+                    {
+                        trayRightDown = true;
+                        try { if (trayClickTimer != null) trayClickTimer.Stop(); } catch { }
+                        trayClickPending = false;
+                    }
+                };
+                trayIcon.MouseUp += (s, e) =>
+                {
+                    if (e.Button == MouseButtons.Right) trayRightDown = false;
+                };
                 trayIcon.MouseClick += (s, e) =>
                 {
                     if (e.Button != MouseButtons.Left) return;
-                    try { ShowFromTray(); } catch { }
+                    if (trayMenuOpen || trayRightDown) return;
+                    try
+                    {
+                        if (trayClickTimer == null) return;
+                        trayClickPending = true;
+                        trayClickTimer.Stop();
+                        trayClickTimer.Start();
+                    }
+                    catch { }
                 };
-                trayIcon.BalloonTipClicked += (s, e) => { try { ShowFromTray(); } catch { } };
+                trayIcon.MouseDoubleClick += (s, e) =>
+                {
+                    if (e.Button != MouseButtons.Left) return;
+                    try
+                    {
+                        if (trayClickTimer != null) trayClickTimer.Stop();
+                        trayClickPending = false;
+                        ShowFromTray();
+                    }
+                    catch { }
+                };
+                // v1.5.2: a balloon click now does what THAT
+                // balloon was for. The "still running" and
+                // clean-done balloons open the window; the
+                // "update available" balloon opens the update
+                // prompt for the stashed release instead.
+                trayIcon.BalloonTipClicked += (s, e) =>
+                {
+                    try
+                    {
+                        if (balloonAction == "update" && pendingUpdateRel != null)
+                        {
+                            UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
+                            pendingUpdateRel = null;
+                            BringWindowForward();
+                            UpdateCheckDone(rel, false);
+                        }
+                        else ShowFromTray();
+                    }
+                    catch { }
+                };
             }
             catch { trayIcon = null; trayMenu = null; }
+        }
+
+        // v1.5.2: left-click toggle for the tray icon — show the
+        // window when it is hidden or minimised, hide it to the
+        // tray when it is visible. Called only from the debounced
+        // single-click timer, never directly from a click event.
+        private void ToggleTrayWindow()
+        {
+            try
+            {
+                if (!Visible || WindowState == FormWindowState.Minimized) ShowFromTray();
+                else HideToTray();
+            }
+            catch { }
         }
 
         // v1.5.0: showWhatsNew defaults to true (tray clicks).
@@ -2230,6 +2525,11 @@ namespace MemBai
                 WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
                 Activate();
                 BringToFront();
+                // v1.5.2: back to full speed at once, with one
+                // immediate full refresh (the tray-light mode may
+                // have left the labels up to 5 seconds stale).
+                try { UpdateTimerModes(); } catch { }
+                try { RefreshStats(); } catch { }
                 if (showWhatsNew) ShowWhatsNewOnce();
             }
             catch { }
@@ -2250,15 +2550,23 @@ namespace MemBai
                 WindowState = wasMaximizedBeforeMin ? FormWindowState.Maximized : FormWindowState.Normal;
                 Activate();
                 BringToFront();
+                try { UpdateTimerModes(); } catch { }
+                try { RefreshStats(); } catch { }
             }
             catch { }
         }
 
-        private void ShowBalloon(string title, string text)
+        // v1.5.2: "action" says what a click on THIS balloon
+        // should do — "show" opens the window (the default, for
+        // the "still running" and clean-done balloons), "update"
+        // opens the update prompt for pendingUpdateRel. The
+        // BalloonTipClicked handler reads it.
+        private void ShowBalloon(string title, string text, string action = "show")
         {
             try
             {
                 if (trayIcon == null) return;
+                balloonAction = string.IsNullOrEmpty(action) ? "show" : action;
                 trayIcon.BalloonTipTitle = title;
                 trayIcon.BalloonTipText = text;
                 trayIcon.ShowBalloonTip(3000);
@@ -2293,6 +2601,9 @@ namespace MemBai
                 // too (see UpdateTimer_Tick).
             }
             catch { }
+            // v1.5.2: a tray start goes straight to the light
+            // timer mode (stats every 5s, no gauge/graph work).
+            try { UpdateTimerModes(); } catch { }
         }
 
         private void MainForm_Resize(object sender, EventArgs e)
@@ -2320,6 +2631,9 @@ namespace MemBai
                 }
             }
             catch { }
+            // v1.5.2: a minimise (to tray or taskbar) switches to
+            // the light timer mode; a restore switches back.
+            try { UpdateTimerModes(); } catch { }
         }
 
         private void MainForm_KeyDown(object sender, KeyEventArgs e)
@@ -2352,6 +2666,9 @@ namespace MemBai
             {
                 Hide();
                 ShowInTaskbar = false;
+                // v1.5.2: switch to the light timer mode now —
+                // stats every 5s, no gauge/graph/hogs work.
+                try { UpdateTimerModes(); } catch { }
                 if (!trayBalloonShown)
                 {
                     trayBalloonShown = true;
@@ -2387,6 +2704,7 @@ namespace MemBai
             try { if (animTimer != null) animTimer.Stop(); } catch { }
             try { if (fullscreenTimer != null) fullscreenTimer.Stop(); } catch { }
             try { if (updateTimer != null) updateTimer.Stop(); } catch { }
+            try { if (trayClickTimer != null) trayClickTimer.Stop(); } catch { }
 
             // Save window size and position for the next start.
             // AUDIT FIX (v1.2): v1.1 saved nothing when closing

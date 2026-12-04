@@ -3,6 +3,13 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.5.2
+
+- 🖱️ Tray right-click fixed — right-clicking the tray icon while the app is closed to the tray no longer pops the main window up; it shows only the tray menu, as it should. The cause: the automatic update prompt forced the window forward whenever an update was found, so the window popped out of the tray about 20 seconds after startup — exactly when the app had just been closed to the tray, so it looked like the right-click did it. Now an update found while hidden shows a small balloon instead ("click here to update") — only your click on it opens the window and the prompt. Tray clicks are hardened too: a left click toggles the window (show if hidden, hide if visible), a double-click shows it at once, and a right-click or an open menu can never trigger the toggle.
+- 🪶 Lighter in the tray — while the window is hidden, stats now run every 5 seconds instead of every second, with no graph, gauge, label or hogs work at all; the gauge animation timer stops when it settles and when hidden; the fullscreen check only runs while Game Mode is ON. Auto-clean, the tray icon colour and the tooltip still work in the tray. Showing the window restores full speed at once.
+- 🐛 Bug fixes — the Windows desktop no longer counts as a fullscreen game (Game Mode used to pause auto-clean while you just sat on the desktop); the long status line can no longer run under the "Today / Session" totals at the smallest window size (it shortens with "…" instead); update-check dates now use a fixed format, so a region change cannot confuse the daily check.
+- Everything else from v1.5.1 is unchanged: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.1
 
 - 👆 About MemBai is here! Click the green M logo in the top-left corner (or the version number, or "About MemBai" in the tray menu) to open it. It shows who made the app and how it was built — WinForms, .NET Framework 4.8, one small exe — plus a link to the project page. Dragging the header still moves the window: only a real click on the logo opens About.

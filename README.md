@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.1:** 👆 **About MemBai is here** — click the green M logo to meet the makers!
+> ✨ **New in v1.5.2:** 🖱️ **Tray right-click fixed!** — right-clicking the tray icon shows only the tray menu, no more pop-up window. Plus: lighter in the tray! 🪶
 
 ---
 
@@ -32,9 +32,9 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 🧹 **Clean button** — frees RAM and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
 - 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set (70%, 80% or 90%), or when free RAM drops below 2 GB. Set it and forget it!
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
-- 🔔 **Minimise to tray** — right-click the tray icon for Show / Clean Now / Check for updates / What's New / About MemBai / Exit.
+- 🔔 **Minimise to tray** — left-click the tray icon to show or hide the window, right-click it for Show / Clean Now / Check for updates / What's New / About MemBai / Exit.
 - 👆 **About MemBai** — click the green M logo in the top-left corner (or the version number, or About MemBai in the tray menu) to see who made MemBai and how it was built! 💚
-- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every 6 hours, even while it sits in the tray — and can update itself. When an update is found it shows a What's New prompt; when there is no update it stays silent. After an update it shows a What's New window with what changed. ✨
+- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every 6 hours, even while it sits in the tray — and can update itself. When an update is found while the window is open, it shows a What's New prompt; while the window is hidden in the tray, it shows a small balloon instead — click it when you want the update. When there is no update it stays silent. After an update it shows a What's New window with what changed. ✨
 - 🌙 **Dark, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
 - 🪶 **Tiny and fast** — one small MemBai.exe, about 110 KB. No installer, no bloat, no ads.
 
@@ -88,6 +88,13 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.2
+
+- 🖱️ **Tray right-click fixed!** — right-clicking the tray icon while the app is closed to the tray now shows only the tray menu — the main window no longer pops up by itself. Left-click on the tray icon now toggles the window (show it when hidden, hide it when visible), and double-click shows it at once. 💚
+- 🪶 **Lighter in the tray** — while the window is hidden, MemBai checks RAM every 5 seconds instead of every second, and does no graph, gauge or hogs work at all. Auto-clean, the tray icon colour and the tooltip still work. Showing the window restores full speed at once.
+- 🐛 **Bug fixes** — the Windows desktop no longer counts as a fullscreen game (Game Mode used to pause auto-clean while you just sat on the desktop), the long status line can no longer run under the "Today / Session" totals at the smallest window size, and update-check dates now use a fixed format that works in every region.
+- 💚 Everything else from v1.5.1 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.1
 
@@ -147,6 +154,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.2** — Tray right-click fixed, lighter in the tray, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.1** — About MemBai (click the green M logo to meet the makers). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.0** — Themes removed (green only), automatic update check fixed, faster and lighter, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.4.0** — Clean Profiles (Light / Standard / Super), tray icon that changes colour, smaller window by default. See [CHANGELOG.md](CHANGELOG.md).

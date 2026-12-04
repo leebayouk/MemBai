@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.1 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.2 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -18,16 +18,18 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.1";
-        public const string AppVersionDisplay = "v1.5.1";
+        public const string AppVersion = "1.5.2";
+        public const string AppVersionDisplay = "v1.5.2";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.1 says the same thing in the same words.
+        // for v1.5.2 says the same thing in the same words.
         public const string CurrentChangelog =
-            "👆 Tap the green M logo to meet the makers — click the M in the top-left corner (or the version number, or About MemBai in the tray menu) to open About MemBai. It shows who created the app — leebayouk & STVET — and how it was made.\n" +
-            "Everything else from v1.5.0 is still here: green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "🖱️ Tray right-click fixed — right-clicking the tray icon while the app is closed to the tray no longer pops the main window up; it shows only the tray menu. Left-click toggles the window, double-click shows it at once.\n" +
+            "🪶 Lighter in the tray — stats every 5 seconds while hidden, no graph, gauge or hogs work; the gauge animation and fullscreen check stop when they have nothing to do.\n" +
+            "🐛 Bug fixes — the desktop no longer counts as a fullscreen game, the status line can no longer run under the totals, and update-check dates are culture-proof.\n" +
+            "Everything else from v1.5.1 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.
