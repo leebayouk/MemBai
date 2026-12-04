@@ -89,6 +89,11 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ---
 
+## 🆕 What's New in v1.5.7
+
+- 🟢 **Gauge track invisible now!** — the track ring is drawn in exactly the same colour as the card behind it (#252525), so it cannot show as a black line any more. Removing the track in v1.5.6 did not clear it, so the ring is back — but in the background colour itself, the way you picked it. Only the green arc shows.
+- 💚 Everything else from v1.5.6 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## 🆕 What's New in v1.5.6
 
 - 🟢 **Gauge track removed!** — only the coloured arc shows now. The grey ring kept reading as a black line on the PC at every shade, so the track is gone completely: no ring left to turn black. At 0% there is just the number, no ring at all.

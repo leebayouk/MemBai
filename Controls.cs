@@ -85,13 +85,16 @@ namespace MemBai
     // The big circular RAM gauge, drawn with GDI+: a coloured
     // arc (green <75%, orange 75-85%, red >85%) with a subtle
     // glow in the same colour, the % in the middle and the GB
-    // below it. v1.5.6: there is NO track ring any more — the
-    // arc is drawn straight onto the plain card background.
-    // The track kept reading as a black line on the user's PC
-    // at every shade (#3A3A3A, #404040, #5C5C5C), so it is
-    // gone: only the arc shows now, nothing to turn black.
-    // Text is drawn with a centred StringFormat so % / GB /
-    // status are all centred on the gauge centre X.
+    // below it. v1.5.7: the track ring is back — but it is drawn
+    // in exactly Ui.Card (#252525), the same colour as the card
+    // background the gauge sits on, so it is invisible by
+    // construction: there is no shade to read as a black line
+    // any more. v1.5.6 removed the track completely and the
+    // line was still reported, so the ring is back in the
+    // background colour as the user picked — belt and braces,
+    // even if any other path ever draws a track, it cannot
+    // show. Text is drawn with a centred StringFormat so % /
+    // GB / status are all centred on the gauge centre X.
     internal class GaugePanel : Panel
     {
         public double Percent = 0;
@@ -113,9 +116,16 @@ namespace MemBai
         private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
         private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
         private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
-        // v1.5.6: NO track pen any more — the track ring is
-        // removed completely (see OnPaint). There is nothing
-        // left here that could draw a dark ring beside the arc.
+        // v1.5.7: the track pen is back, in EXACTLY Ui.Card
+        // (#252525) — the same constant the gauge background
+        // fill (CardBrush), the gauge BackColor (set in
+        // MainForm: gauge.BackColor = Ui.Card) and the left
+        // card (leftCard.BackColor = Ui.Card) all use. It is
+        // the background colour itself, not a hardcoded copy
+        // of it, so it can never drift apart from the
+        // background it sits on. A track drawn in the
+        // background colour is invisible by construction.
+        private static readonly Pen TrackPen = new Pen(Ui.Card, 13) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
         private static SolidBrush BrushFor(Color c)
         {
@@ -149,11 +159,14 @@ namespace MemBai
             int y = (Height - size) / 2;
             Rectangle ring = new Rectangle(x, y, size, size);
 
-            // v1.5.6: NO track is drawn. The old track ring
-            // (closed ellipse, #5C5C5C) is gone completely —
-            // only the coloured arc below is drawn, straight
-            // onto the card background. At 0% there is no arc
-            // either, so the gauge shows just the numbers.
+            // v1.5.7: the track IS drawn again — as a closed
+            // ellipse (no start/end, no seam), 13px, round
+            // caps, same geometry as before — but in Ui.Card,
+            // exactly the background colour, so it is
+            // invisible against the card it sits on. The
+            // coloured arc below is the only visible ring.
+            g.DrawEllipse(TrackPen, ring);
+
             Color c = Ui.ForPercent(Percent);
             float sweep = (float)(Percent * 3.6);
             if (sweep > 0.5f)
@@ -165,8 +178,9 @@ namespace MemBai
                 // v1.5.5: glow is 17px (was 19px) — the old glow
                 // was much wider than the 13px arc, so the arc
                 // looked fat beside the bare track.
-                // v1.5.6: the track is gone, so the glow sits on
-                // the plain card background now.
+                // v1.5.7: the track is back in the background
+                // colour, so the glow sits on the plain card
+                // background now.
                 using (Pen glow = new Pen(Color.FromArgb(50, c), 17))
                 {
                     glow.StartCap = LineCap.Round;

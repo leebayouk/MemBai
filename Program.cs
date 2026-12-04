@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // MemBai v1.5.6 (WinForms) — a memory cleaner like MemReduct, with
+    // MemBai v1.5.7 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -19,17 +19,16 @@ namespace MemBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.6";
-        public const string AppVersionDisplay = "v1.5.6";
+        public const string AppVersion = "1.5.7";
+        public const string AppVersionDisplay = "v1.5.7";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.6 says the same thing in the same words.
+        // for v1.5.7 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F7E2 Gauge track removed — only the green arc shows now. The grey track kept reading as a black line on the user's PC at every shade, so it is gone completely: there is no ring left to turn black.\n" +
-            "\U0001F4DD About fixed — the credits line now shows \"leebayouk & STVET\" properly. The \"&\" was hidden before (Windows treats it as a shortcut marker on labels), so it read as \"leebayouk STVET\".\n" +
-            "Everything else from v1.5.5 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "\U0001F7E2 Gauge track invisible now — the track ring is drawn in exactly the card background colour (#252525), so it cannot show as a black line any more. Removing the track in v1.5.6 did not clear it, so the ring is back in the background colour itself, the way you picked it.\n" +
+            "Everything else from v1.5.6 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green M icon, loaded from the embedded resource
         // (MemBai.ico). The window and the tray icon use this, so
         // they show the real MemBai icon.

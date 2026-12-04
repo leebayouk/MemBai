@@ -3,6 +3,11 @@
 All versions of MemBai, newest first. No personal names — just what
 changed, in simple English.
 
+## v1.5.7
+
+- 🟢 Gauge track invisible now — the track ring is drawn in exactly the card background colour (#252525), the same `Ui.Card` the gauge background, the gauge BackColor and the left card all use, so it is invisible by construction: no shade left to read as a black line. v1.5.6 removed the track completely and the line was still reported, so the ring is back in the background colour itself, the way the user picked it — closed ellipse, same 13px width, round caps, same geometry, only the colour makes it vanish. The audit also checked every other line near the gauge: in v1.5.6 no code at all drew a ring (only the arc + glow), the gauge panel has no border, and the only other dark line nearby is the left card's 1px square border (#3A3A3A) around the whole card — a straight card edge, not the circle. A pixel render check at 0/26/50/100% shows zero grey and zero near-black pixels in the ring band. The % logic, GB numbers, status colours and layout are unchanged.
+- Everything else from v1.5.6 is unchanged: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.6
 
 - 🟢 Gauge track removed — only the coloured arc shows now. The track kept reading as a black line on the user's PC at every shade (#3A3A3A, #404040, #5C5C5C), so changing the shade again would not fix it: the track drawing is gone completely from `GaugePanel.OnPaint` (`Controls.cs`) — no track pen, no track ellipse, nothing to turn black. The arc (green <75%, orange 75–85%, red >85%, round caps, same 13px width, same glow) is drawn straight onto the plain #252525 card. At 0% there is no arc and no ring, just the numbers; at 100% the arc is a full closed circle with no seam. The % logic, GB numbers, status colours and layout are unchanged.
