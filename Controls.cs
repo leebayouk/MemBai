@@ -82,19 +82,60 @@ namespace MemBai
         }
     }
 
+    // v1.5.8: a panel with NO border at all — just a solid
+    // fill. The left card uses this now: the old SquarePanel
+    // drew a 1px #3A3A3A rectangle around the whole left
+    // column, and in the v1.5.7 screenshot that rectangle
+    // is visible as dark lines around the gauge area
+    // (58,58,58 at the card's left/right/top edges). A
+    // borderless card has no line to see — its edge against
+    // the #1E1E1E form background is just a colour step.
+    internal class BorderlessPanel : Panel
+    {
+        public BorderlessPanel()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            // Paint the background here, so the whole rect —
+            // edges included — is the card colour.
+            using (SolidBrush brush = new SolidBrush(BackColor))
+            {
+                e.Graphics.FillRectangle(brush, 0, 0, Width, Height);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+        }
+    }
+
     // The big circular RAM gauge, drawn with GDI+: a coloured
     // arc (green <75%, orange 75-85%, red >85%) with a subtle
     // glow in the same colour, the % in the middle and the GB
-    // below it. v1.5.7: the track ring is back — but it is drawn
-    // in exactly Ui.Card (#252525), the same colour as the card
-    // background the gauge sits on, so it is invisible by
-    // construction: there is no shade to read as a black line
-    // any more. v1.5.6 removed the track completely and the
-    // line was still reported, so the ring is back in the
-    // background colour as the user picked — belt and braces,
-    // even if any other path ever draws a track, it cannot
-    // show. Text is drawn with a centred StringFormat so % /
-    // GB / status are all centred on the gauge centre X.
+    // below it. NO track ring at all, and NO panel edge:
+    // v1.5.8 redesign. Pixel proof from the v1.5.7
+    // screenshot: a 1px (19,19,19) line runs exactly along
+    // the TOP edge (y=94, x77-245) and the LEFT edge
+    // (x=76, y95-263) of the GaugePanel rectangle — and
+    // nowhere else. That is the panel control's own edge:
+    // OnPaintBackground was suppressed (empty override), so
+    // the 1px top/left edge was never painted and showed
+    // dark, while the track (already invisible #252525 in
+    // v1.5.7) was never the line at all. So the gauge is
+    // redesigned, not re-shaded: the track is gone for
+    // good, the panel paints its background (edges
+    // included, with a 1px outset fill), its border is
+    // explicitly None, and the ring is inset further from
+    // the panel edge. Only the coloured arc shows, floating
+    // on the plain card with nothing around it. Text is
+    // drawn with a centred StringFormat so % / GB / status
+    // are all centred on the gauge centre X.
     internal class GaugePanel : Panel
     {
         public double Percent = 0;
@@ -116,16 +157,9 @@ namespace MemBai
         private static readonly SolidBrush GreenBrush = new SolidBrush(Ui.Green);
         private static readonly SolidBrush OrangeBrush = new SolidBrush(Ui.Orange);
         private static readonly SolidBrush RedBrush = new SolidBrush(Ui.Red);
-        // v1.5.7: the track pen is back, in EXACTLY Ui.Card
-        // (#252525) — the same constant the gauge background
-        // fill (CardBrush), the gauge BackColor (set in
-        // MainForm: gauge.BackColor = Ui.Card) and the left
-        // card (leftCard.BackColor = Ui.Card) all use. It is
-        // the background colour itself, not a hardcoded copy
-        // of it, so it can never drift apart from the
-        // background it sits on. A track drawn in the
-        // background colour is invisible by construction.
-        private static readonly Pen TrackPen = new Pen(Ui.Card, 13) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+        // v1.5.8: NO track pen any more — the track is gone
+        // for good (see the class comment). Nothing draws a
+        // ring except the coloured arc below.
 
         private static SolidBrush BrushFor(Color c)
         {
@@ -136,36 +170,43 @@ namespace MemBai
 
         public GaugePanel()
         {
+            // v1.5.8: explicitly no border — the panel must
+            // not draw any edge of its own around the gauge.
+            BorderStyle = BorderStyle.None;
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
-        protected override void OnPaintBackground(PaintEventArgs e) { }
-
+        // v1.5.8: NO empty OnPaintBackground any more. The
+        // empty override was the black line: with the
+        // background suppressed, the panel's 1px top/left
+        // edge was never painted and showed as (19,19,19)
+        // in the v1.5.7 screenshot, exactly along the
+        // panel rectangle. The base now paints the whole
+        // rect in BackColor (Ui.Card).
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            // Square background fill — never leave the panel
-            // unpainted (that was the black square in v1.0).
-            g.FillRectangle(CardBrush, 0, 0, Width, Height);
+            // Background fill with a 1px outset, so even the
+            // panel's own edge pixels are the card colour —
+            // no dark line can survive at the edge.
+            g.FillRectangle(CardBrush, -1, -1, Width + 2, Height + 2);
 
-            int size = Math.Min(Width, Height) - 16;
+            // v1.5.8: ring inset 24px (was 16px), so the arc
+            // and its glow sit further from the panel edge.
+            int size = Math.Min(Width, Height) - 24;
             if (size < 40) return;
             int x = (Width - size) / 2;
             int y = (Height - size) / 2;
             Rectangle ring = new Rectangle(x, y, size, size);
 
-            // v1.5.7: the track IS drawn again — as a closed
-            // ellipse (no start/end, no seam), 13px, round
-            // caps, same geometry as before — but in Ui.Card,
-            // exactly the background colour, so it is
-            // invisible against the card it sits on. The
-            // coloured arc below is the only visible ring.
-            g.DrawEllipse(TrackPen, ring);
+            // v1.5.8: no track is drawn at all — only the
+            // coloured arc below. There is no ring to read
+            // as a black line, at any shade.
 
             Color c = Ui.ForPercent(Percent);
             float sweep = (float)(Percent * 3.6);
@@ -178,9 +219,8 @@ namespace MemBai
                 // v1.5.5: glow is 17px (was 19px) — the old glow
                 // was much wider than the 13px arc, so the arc
                 // looked fat beside the bare track.
-                // v1.5.7: the track is back in the background
-                // colour, so the glow sits on the plain card
-                // background now.
+                // v1.5.8: no track at all, so the glow sits
+                // on the plain card background now.
                 using (Pen glow = new Pen(Color.FromArgb(50, c), 17))
                 {
                     glow.StartCap = LineCap.Round;

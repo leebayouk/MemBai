@@ -4,7 +4,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.4:** 🟢 **Gauge ring fixed!** — the black line beside the RAM circle is gone. The ring is one smooth circle now.
+> ✨ **New in v1.5.8:** 🟢 **Gauge redesigned!** — the black line beside the RAM circle is gone for real, plus a new **"Check for updates"** button in the main window.
 
 ---
 
@@ -88,6 +88,12 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.8
+
+- 🟢 **Gauge redesigned!** — the black line beside the RAM circle is gone for real this time. It was never the track: a thin dark line ran exactly along the top and left edges of the gauge panel itself. The gauge area has no border and no panel edge any more, and no track ring at all — only the green arc shows, floating on the plain dark card.
+- 🔄 **New "Check for updates" button!** — in the main window, next to "What's new" at the top. Click it any time to check GitHub right now for a newer version. It always shows a result: the update when one is found, "latest version" when there is none, and the real reason when the check fails.
+- 💚 Everything else from v1.5.7 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.7
 
@@ -184,6 +190,10 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.8** — Gauge redesigned (no border/panel edge around the RAM circle any more), new "Check for updates" button in the main window. See [CHANGELOG.md](CHANGELOG.md).
+- **v1.5.7** — Gauge track invisible (same colour as the card). See [CHANGELOG.md](CHANGELOG.md).
+- **v1.5.6** — Gauge track removed, About "&" fixed. See [CHANGELOG.md](CHANGELOG.md).
+- **v1.5.5** — Gauge ring fixed for real, automatic updates fixed for real, window pops up after an update. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.4** — Gauge ring fixed, the black line beside the RAM circle is gone. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.3** — Tray right-click really fixed, automatic updates really fixed, window pops up after an update. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.2** — Tray right-click fixed, lighter in the tray, bug fixes. See [CHANGELOG.md](CHANGELOG.md).

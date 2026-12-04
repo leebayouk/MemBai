@@ -219,7 +219,7 @@ namespace MemBai
         private Panel bottom;
         private Panel main;
         private Panel rightPanel;
-        private SquarePanel leftCard;
+        private BorderlessPanel leftCard;
         private SquarePanel optionsCard;
         private SquarePanel graphCard;
         private SquarePanel hogsCard;
@@ -232,6 +232,7 @@ namespace MemBai
         private bool logoDragging;
         // v1.5.0: the colour themes are gone, so these fields are gone too.
         private LinkLabel lnkWhatsNew;
+        private Button btnCheckUpdates;
         private Button btnMin;
         private Button btnGameMode;
         private Button btnMax;
@@ -772,6 +773,30 @@ namespace MemBai
             btnGameMode.Click += (s, e) => { try { SetGameMode(!gameModeOn, true); } catch { } };
             header.Controls.Add(btnGameMode);
 
+            // v1.5.8: a visible "Check for updates" button in
+            // the main window header, next to "What's new".
+            // The automatic check has never reliably reached
+            // the PC, so a button was added that can be clicked
+            // directly — no tray menu needed. It runs a
+            // MANUAL check at once (see ManualUpdateCheck):
+            // it bypasses the timer and the once-a-day prompt
+            // rule, and it always shows a result — update
+            // prompt when one is found, "latest version"
+            // when there is none, and the real reason when
+            // the check fails.
+            btnCheckUpdates = new Button();
+            btnCheckUpdates.Text = "Check for updates";
+            btnCheckUpdates.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            btnCheckUpdates.ForeColor = Ui.Accent;
+            btnCheckUpdates.BackColor = Ui.Card2;
+            btnCheckUpdates.FlatStyle = FlatStyle.Flat;
+            btnCheckUpdates.FlatAppearance.BorderSize = 1;
+            btnCheckUpdates.FlatAppearance.BorderColor = Ui.Accent;
+            btnCheckUpdates.Cursor = Cursors.Hand;
+            if (tip != null) tip.SetToolTip(btnCheckUpdates, "Check GitHub now for a newer MemBai version");
+            btnCheckUpdates.Click += (s, e) => { try { ManualUpdateCheck(); } catch { } };
+            header.Controls.Add(btnCheckUpdates);
+
             // ---- Bottom bar (64px, bottom) ----
             bottom = new Panel();
             bottom.Height = 64;
@@ -859,7 +884,7 @@ namespace MemBai
             Controls.Add(main);
             main.MouseDown += Surface_MouseDown;
 
-            leftCard = new SquarePanel();
+            leftCard = new BorderlessPanel();
             leftCard.BackColor = Ui.Card;
             main.Controls.Add(leftCard);
             leftCard.MouseDown += Surface_MouseDown;
@@ -1164,12 +1189,16 @@ namespace MemBai
             btnMax.Bounds = new Rectangle(cw - 92, 0, 46, 56);
             btnMin.Bounds = new Rectangle(cw - 138, 0, 46, 56);
             btnGameMode.Bounds = new Rectangle(cw - 268, 13, 118, 30);
+            // v1.5.8: "Check for updates" button, 140px wide,
+            // just left of the Game Mode pill. The version +
+            // "What's new" link shift left by the same amount.
+            if (btnCheckUpdates != null) btnCheckUpdates.Bounds = new Rectangle(cw - 268 - 12 - 140, 13, 140, 30);
             // Version label + "What's new" link, right-aligned just
-            // left of the Game Mode pill, on the same baseline.
+            // left of the Check-for-updates button, on the same baseline.
             int linkW = lnkWhatsNew.PreferredWidth;
-            lnkWhatsNew.Location = new Point(cw - 268 - 12 - linkW, 18);
+            lnkWhatsNew.Location = new Point(cw - 268 - 12 - 140 - 12 - linkW, 18);
             int verW = lblVer.PreferredWidth;
-            lblVer.Location = new Point(cw - 268 - 12 - linkW - 10 - verW, 18);
+            lblVer.Location = new Point(cw - 268 - 12 - 140 - 12 - linkW - 10 - verW, 18);
 
             leftCard.Bounds = new Rectangle(12, 12, 300, main.Height - 24);
             rightPanel.Bounds = new Rectangle(324, 12, cw - 336, main.Height - 24);
@@ -2209,6 +2238,34 @@ namespace MemBai
             catch { }
         }
 
+        // v1.5.8: the header "Check for updates" button.
+        // Runs a MANUAL check at once: it bypasses the
+        // timer, the once-a-day prompt rule and
+        // LastUpdateCheck, and UpdateCheckDone always
+        // shows a result (update prompt / "latest version"
+        // / failure reason). The button is disabled and
+        // shows "Checking…" while the check runs, and is
+        // restored in UpdateCheckDone — the single exit
+        // point of every check, manual or automatic.
+        private void ManualUpdateCheck()
+        {
+            try
+            {
+                if (updateCheckInFlight) return;
+                if (btnCheckUpdates != null)
+                {
+                    btnCheckUpdates.Enabled = false;
+                    btnCheckUpdates.Text = "Checking…";
+                }
+                Program.LogStartup("Update check: manual check started (header button)");
+                CheckForUpdates(true);
+            }
+            catch
+            {
+                try { if (btnCheckUpdates != null) { btnCheckUpdates.Enabled = true; btnCheckUpdates.Text = "Check for updates"; } } catch { }
+            }
+        }
+
         private void CheckForUpdates(bool manual)
         {
             try
@@ -2247,6 +2304,9 @@ namespace MemBai
         private void UpdateCheckDone(UpdateChecker.ReleaseInfo rel, bool manual)
         {
             updateCheckInFlight = false;
+            // v1.5.8: restore the header button, whatever the
+            // result was — this is the single exit point.
+            try { if (btnCheckUpdates != null) { btnCheckUpdates.Enabled = true; btnCheckUpdates.Text = "Check for updates"; } } catch { }
             try
             {
                 if (rel == null)
