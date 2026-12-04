@@ -6,9 +6,8 @@ using System.Windows.Forms;
 
 namespace MemBai
 {
-    // Owner-drawn controls for the MemBai dashboard. v1.1: SQUARE
-    // corners everywhere — Cedric asked for the rounded corners to
-    // go (same as GamesBai v6.7). Every card is a plain square
+    // Owner-drawn controls for the MemBai dashboard. v1.2: SQUARE
+    // corners everywhere (same as v1.1). Every card is a plain square
     // panel with a 1px border. The gauge RING stays circular (that
     // is a circle, not a corner). Every panel that repaints often
     // is double-buffered — the same no-flicker rules as the
@@ -69,12 +68,10 @@ namespace MemBai
     }
 
     // The big circular RAM gauge, drawn with GDI+: a track ring, a
-    // coloured arc (green <75%, orange 75-85%, red >85%), the % in
-    // the middle and the GB below it. Text is drawn with a centred
-    // StringFormat so % / GB / status are all centred on the gauge
-    // centre X. The panel background is filled square first (v1.0
-    // left it unpainted, which showed as a black square behind
-    // the gauge in Cedric's screenshot).
+    // coloured arc (green <75%, orange 75-85%, red >85%) with a
+    // subtle glow in the same colour, the % in the middle and the
+    // GB below it. Text is drawn with a centred StringFormat so
+    // % / GB / status are all centred on the gauge centre X.
     internal class GaugePanel : Panel
     {
         public double Percent = 0;
@@ -113,11 +110,20 @@ namespace MemBai
                 g.DrawArc(track, ring, 0, 360);
             }
             Color c = Theme.ForPercent(Percent);
+            float sweep = (float)(Percent * 3.6);
+            if (sweep > 0.5f)
+            {
+                // Subtle outer glow in the gauge colour, drawn
+                // first so the crisp arc sits on top of it.
+                using (Pen glow = new Pen(Color.FromArgb(50, c), 19))
+                {
+                    g.DrawArc(glow, ring, -90, sweep);
+                }
+            }
             using (Pen arc = new Pen(c, 13))
             {
                 arc.StartCap = LineCap.Round;
                 arc.EndCap = LineCap.Round;
-                float sweep = (float)(Percent * 3.6);
                 if (sweep > 0.5f) g.DrawArc(arc, ring, -90, sweep);
             }
 
@@ -151,9 +157,9 @@ namespace MemBai
         }
     }
 
-    // The live 60-second graph: a polyline with a translucent area
-    // fill underneath, on a double-buffered panel. v1.1 fixes the
-    // empty graph from Cedric's screenshot:
+    // The live 60-second graph: a polyline with a gradient area
+    // fill underneath (green, fading down), on a double-buffered
+    // panel. It draws from 0 samples:
     //   - 0 samples: a flat dashed line at 0% so the panel is never
     //     empty black, plus grid and axis labels.
     //   - 1 sample: a short flat line at that % on the right edge
@@ -256,7 +262,13 @@ namespace MemBai
                     area.AddLine(pts[pts.Length - 1], new PointF(pts[pts.Length - 1].X, baseY));
                     area.AddLine(new PointF(pts[pts.Length - 1].X, baseY), new PointF(pts[0].X, baseY));
                     area.CloseFigure();
-                    using (SolidBrush fill = new SolidBrush(Color.FromArgb(36, 0x22, 0xC5, 0x5E)))
+                    // Gradient fill: solid green at the top, fading
+                    // to transparent at the bottom of the plot.
+                    using (LinearGradientBrush fill = new LinearGradientBrush(
+                        new Rectangle(padL, padT, w, h),
+                        Color.FromArgb(80, 0x22, 0xC5, 0x5E),
+                        Color.FromArgb(0, 0x22, 0xC5, 0x5E),
+                        LinearGradientMode.Vertical))
                     {
                         g.FillPath(fill, area);
                     }

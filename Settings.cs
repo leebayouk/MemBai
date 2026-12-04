@@ -101,6 +101,109 @@ namespace MemBai
             set { Set("LastCleaned", value); }
         }
 
+        // Last freed amount, e.g. "0.98 GB" — so the big "Freed"
+        // label survives a restart instead of resetting to "Freed —"
+        // while the "Last cleaned" line still shows the number.
+        public static string LastFreed
+        {
+            get { return Convert.ToString(Get("LastFreed", "")); }
+            set { Set("LastFreed", value); }
+        }
+
+        // ---- Clean history: last 10 cleans, "yyyy-MM-dd HH:mm|bytes" ----
+        // The bottom bar shows "Total freed today" from this list.
+
+        public static string CleanHistory
+        {
+            get { return Convert.ToString(Get("CleanHistory", "")); }
+            set { Set("CleanHistory", value); }
+        }
+
+        public static void AddCleanHistory(long freedBytes)
+        {
+            try
+            {
+                string h = Convert.ToString(Get("CleanHistory", ""));
+                var parts = new System.Collections.Generic.List<string>();
+                if (!string.IsNullOrEmpty(h))
+                {
+                    foreach (string p in h.Split(';'))
+                    {
+                        if (!string.IsNullOrEmpty(p)) parts.Add(p);
+                    }
+                }
+                parts.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm") + "|" + freedBytes);
+                while (parts.Count > 10) parts.RemoveAt(0);
+                Set("CleanHistory", string.Join(";", parts.ToArray()));
+            }
+            catch (Exception ex) { Program.LogStartup("AddCleanHistory failed: " + ex.Message); }
+        }
+
+        public static long TotalFreedToday()
+        {
+            try
+            {
+                long total = 0;
+                string h = Convert.ToString(Get("CleanHistory", ""));
+                if (string.IsNullOrEmpty(h)) return 0;
+                foreach (string p in h.Split(';'))
+                {
+                    if (string.IsNullOrEmpty(p)) continue;
+                    string[] kv = p.Split('|');
+                    if (kv.Length != 2) continue;
+                    DateTime when;
+                    long bytes;
+                    if (!DateTime.TryParseExact(kv[0], "yyyy-MM-dd HH:mm", null,
+                            System.Globalization.DateTimeStyles.None, out when)) continue;
+                    if (!long.TryParse(kv[1], out bytes)) continue;
+                    if (when.Date == DateTime.Today) total += bytes;
+                }
+                return total;
+            }
+            catch { return 0; }
+        }
+
+        // ---- Automatic updates ----
+
+        // Last date an update check ran ("yyyy-MM-dd") — the app
+        // checks at most once a day.
+        public static string LastUpdateCheck
+        {
+            get { return Convert.ToString(Get("LastUpdateCheck", "")); }
+            set { Set("LastUpdateCheck", value); }
+        }
+
+        public static bool AutoUpdateCheck
+        {
+            get { return GetBool("AutoUpdateCheck", true); }
+            set { SetBool("AutoUpdateCheck", value); }
+        }
+
+        // ---- What's New ----
+
+        // Version that already showed What's New ("1.2.0") — the
+        // window shows once per version, never on every startup.
+        public static string LastWhatsNewShown
+        {
+            get { return Convert.ToString(Get("LastWhatsNewShown", "")); }
+            set { Set("LastWhatsNewShown", value); }
+        }
+
+        // Set by the OLD version just before it hands over to the
+        // updater: the new version's tag ("v1.3") and its release
+        // notes, so the new app can show What's New on first start.
+        public static string PendingWhatsNew
+        {
+            get { return Convert.ToString(Get("PendingWhatsNew", "")); }
+            set { Set("PendingWhatsNew", value); }
+        }
+
+        public static string PendingWhatsNewBody
+        {
+            get { return Convert.ToString(Get("PendingWhatsNewBody", "")); }
+            set { Set("PendingWhatsNewBody", value); }
+        }
+
         public static int WinW
         {
             get { int v = 880; try { v = Convert.ToInt32(Get("WinW", 880)); } catch { } return v < 860 ? 860 : v; }
@@ -109,7 +212,12 @@ namespace MemBai
 
         public static int WinH
         {
-            get { int v = 680; try { v = Convert.ToInt32(Get("WinH", 680)); } catch { } return v < 600 ? 600 : v; }
+            // AUDIT FIX (v1.2): the old minimum was 600, but the
+            // form's MinimumSize is 670 — a saved 635px height from
+            // an older version opened a window shorter than its own
+            // minimum. Clamp to 670 so a saved size always migrates
+            // cleanly to the current minimum.
+            get { int v = 680; try { v = Convert.ToInt32(Get("WinH", 680)); } catch { } return v < 670 ? 670 : v; }
             set { Set("WinH", value); }
         }
 
@@ -134,6 +242,27 @@ namespace MemBai
         // ---- Start with Windows (Registry Run key) ----
 
         private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        // If the exe was renamed or moved, the Run key still points
+        // at the old path and Windows starts nothing (or the wrong
+        // file) at login. Repair it on startup when it is stale.
+        public static void RepairStartupPath()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    if (key == null) return;
+                    object v = key.GetValue("MemBai");
+                    if (v == null) return;
+                    string exe = Process.GetCurrentProcess().MainModule.FileName;
+                    string want = "\"" + exe + "\" --tray";
+                    if (!string.Equals(Convert.ToString(v), want, StringComparison.OrdinalIgnoreCase))
+                        key.SetValue("MemBai", want);
+                }
+            }
+            catch (Exception ex) { Program.LogStartup("RepairStartupPath failed: " + ex.Message); }
+        }
 
         public static bool StartWithWindows
         {

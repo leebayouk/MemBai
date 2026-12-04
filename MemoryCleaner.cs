@@ -340,7 +340,13 @@ namespace MemBai
         // modified list and standby list. Returns how much memory
         // became free, measured from the Available number before and
         // after — the real number, never a guess.
-        public static CleanResult Clean(CleanOptions opts)
+        //
+        // onProgress (optional) is called with the pass number and
+        // step name ("working sets", "file cache", "modified list",
+        // "standby list") so the UI can show what it is doing
+        // instead of a frozen button. It is called from the clean
+        // thread — the caller must marshal to the UI thread.
+        public static CleanResult Clean(CleanOptions opts, Action<int, string> onProgress)
         {
             if (opts == null) opts = new CleanOptions();
             var result = new CleanResult();
@@ -364,6 +370,7 @@ namespace MemBai
                 // 1) Working sets.
                 if (opts.WorkingSets)
                 {
+                    ReportProgress(onProgress, pass, "working sets");
                     try
                     {
                         Process[] procs;
@@ -394,6 +401,7 @@ namespace MemBai
                 // here is normal without admin and is not fatal.
                 if (opts.FileCache)
                 {
+                    ReportProgress(onProgress, pass, "file cache");
                     try
                     {
                         if (SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0))
@@ -411,6 +419,7 @@ namespace MemBai
                 {
                     if (opts.Modified)
                     {
+                        ReportProgress(onProgress, pass, "modified list");
                         try
                         {
                             if (SendMemoryCommand(MemoryFlushModifiedList))
@@ -420,6 +429,7 @@ namespace MemBai
                     }
                     if (opts.Standby)
                     {
+                        ReportProgress(onProgress, pass, "standby list");
                         try
                         {
                             if (SendMemoryCommand(MemoryPurgeStandbyList))
@@ -450,6 +460,11 @@ namespace MemBai
                 " Standby=" + result.StandbyPurged + " LowPri=" + result.LowPriorityPurged +
                 " Admin=" + IsAdmin);
             return result;
+        }
+
+        private static void ReportProgress(Action<int, string> onProgress, int pass, string step)
+        {
+            try { if (onProgress != null) onProgress(pass, step); } catch { }
         }
 
         private static bool SendMemoryCommand(uint command)
@@ -511,6 +526,14 @@ namespace MemBai
         {
             double gb = bytes / 1073741824.0;
             return gb.ToString("0.0") + " GB";
+        }
+
+        // Number only ("3.3") — the stat cards draw the "GB" unit
+        // separately in a smaller font next to the big number.
+        public static string FormatGBValue(long bytes)
+        {
+            double gb = bytes / 1073741824.0;
+            return gb.ToString("0.0");
         }
 
         // Freed amount with 2 decimals, so "Freed 0.98 GB" reads

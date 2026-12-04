@@ -23,6 +23,16 @@ jobs:
       - name: Restore and build the WinForms exe
         run: dotnet build MemBai.csproj -c Release
 
+      # The v1.0/v1.1 builds set <Win32Icon> but the exe still showed
+      # the default .NET icon in Explorer — the icon was never
+      # embedded. This step fails the build unless the exe really
+      # contains the MemBai icon in all 7 sizes (16-256).
+      - name: Check the exe has the MemBai icon (all sizes)
+        shell: pwsh
+        run: |
+          pip install pefile
+          python check-icon.py bin\Release\net48\MemBai.exe
+
       - name: Show the build output when the build fails
         if: failure()
         run: |

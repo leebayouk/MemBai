@@ -8,12 +8,19 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>MemBai</RootNamespace>
     <AssemblyName>MemBai</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>7.3</LangVersion>
+    <!-- The exe icon: ApplicationIcon is the property the SDK-style
+         build actually turns into the embedded Win32 icon (v1.0/v1.1
+         set only Win32Icon, and the built exe showed the default
+         .NET icon in Explorer). Both are set to the same file, and
+         the cloud build verifies the icon is really embedded (see
+         check-icon.py, run in .github/workflows/build.yml). -->
+    <ApplicationIcon>Assets\MemBai.ico</ApplicationIcon>
     <Win32Icon>Assets\MemBai.ico</Win32Icon>
   </PropertyGroup>
   <!-- The green M icon, embedded as a managed resource too, so the
