@@ -22,14 +22,7 @@
          Visual Studio install. -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="Program.cs" />
-    <Compile Include="MemoryCleaner.cs" />
-    <Compile Include="Settings.cs" />
-    <Compile Include="Controls.cs" />
-    <Compile Include="MainForm.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="app.manifest" />
-  </ItemGroup>
+  <!-- NOTE: no explicit <Compile> items — the SDK includes *.cs by
+       default, and listing them again fails the build with
+       NETSDK1022 (duplicate Compile items). Same for app.manifest. -->
 </Project>
