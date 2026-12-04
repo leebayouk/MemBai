@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -11,6 +10,38 @@ namespace MemBai
     // a process that refuses to be trimmed (a protected system
     // process, for example) is skipped and logged instead of
     // crashing the app.
+    //
+    // SUPER CLEAN (what the Clean button runs): two full passes, in
+    // this order, because the second pass is what frees the big
+    // chunk — the first pass pushes pages out of working sets into
+    // the modified/standby lists, and the second pass purges those
+    // lists for real.
+    //   Pass, each step:
+    //     1) EmptyWorkingSet for every process (each one tried on
+    //        its own, so a protected process is just skipped), plus
+    //        the native MemoryEmptyWorkingSets command (2).
+    //     2) Clear the file system cache with
+    //        SetSystemFileCacheSize(-1, -1, 0).
+    //     3) Flush the modified list (command 3), purge the standby
+    //        list (command 4), purge the low-priority standby list
+    //        (command 5).
+    //   Then the whole pass runs once more.
+    //
+    // NOTE on the commands: the valid SYSTEM_MEMORY_LIST_COMMAND
+    // values are only 0-5 (0 capture accessed bits, 1 capture and
+    // reset, 2 empty working sets, 3 flush modified, 4 purge
+    // standby, 5 purge low-priority standby). There is NO separate
+    // "purge modified list" command — anything above 5 fails with
+    // STATUS_INVALID_PARAMETER. Flushing the modified list (3) IS
+    // the modified-list step: it writes modified pages out so they
+    // can then be purged as standby.
+    //
+    // The standby purge is the part that frees ~1 GB on a normal PC
+    // (the standby list is usually 1-3 GB). It needs admin rights:
+    // without admin the purge fails and the freed amount stays
+    // small. The UI says this plainly and offers "Restart as admin".
+    // The freed number shown is always the real measured number
+    // (Available RAM after minus before) — never a guess.
     public static class MemoryCleaner
     {
         // ---------- Current RAM numbers ----------
@@ -100,10 +131,11 @@ namespace MemBai
             int SystemInformationClass, IntPtr SystemInformation,
             uint SystemInformationLength);
 
-        // What to ask NtSetSystemInformation to do with the standby
-        // list. These are the MEMORY_LIST_COMMAND values.
+        // MEMORY_LIST_COMMAND values (the only valid ones are 0-5).
+        private const uint MemoryEmptyWorkingSets = 2;
         private const uint MemoryFlushModifiedList = 3;
         private const uint MemoryPurgeStandbyList = 4;
+        private const uint MemoryPurgeLowPriorityStandbyList = 5;
 
         public static MemoryStats GetStats()
         {
@@ -118,7 +150,7 @@ namespace MemBai
                     stats.AvailableBytes = (long)mem.ullAvailPhys;
                 }
             }
-            catch (Exception ex) { App.LogStartup("GetStats GlobalMemoryStatusEx failed: " + ex.Message); }
+            catch (Exception ex) { Program.LogStartup("GetStats GlobalMemoryStatusEx failed: " + ex.Message); }
 
             try
             {
@@ -129,7 +161,7 @@ namespace MemBai
                     stats.CachedBytes = pi.SystemCache.ToInt64() * pageSize;
                 }
             }
-            catch (Exception ex) { App.LogStartup("GetStats GetPerformanceInfo failed: " + ex.Message); }
+            catch (Exception ex) { Program.LogStartup("GetStats GetPerformanceInfo failed: " + ex.Message); }
 
             try
             {
@@ -158,19 +190,31 @@ namespace MemBai
                 }
                 finally { Marshal.FreeHGlobal(buf); }
             }
-            catch (Exception ex) { App.LogStartup("GetStats standby query failed: " + ex.Message); }
+            catch (Exception ex) { Program.LogStartup("GetStats standby query failed: " + ex.Message); }
 
             return stats;
         }
 
-        // ---------- Cleaning ----------
+        // ---------- Super Clean ----------
+
+        // What Super Clean includes. All on by default — the four
+        // checkboxes on the main window map straight to these.
+        public class CleanOptions
+        {
+            public bool WorkingSets = true;
+            public bool Standby = true;
+            public bool Modified = true;
+            public bool FileCache = true;
+        }
 
         public class CleanResult
         {
             public long FreedBytes;
             public int WorkingSetsEmptied;
             public bool CacheCleared;
+            public bool ModifiedFlushed;
             public bool StandbyPurged;
+            public bool LowPriorityPurged;
             public bool StandbyAttempted;
             public string Note = "";
         }
@@ -193,66 +237,183 @@ namespace MemBai
         private const uint PROCESS_SET_QUOTA = 0x0100;
         private const uint PROCESS_QUERY_INFORMATION = 0x0400;
 
-        // Frees memory in three steps, like MemReduct does:
-        // 1) empty the working set of every process (each one tried
-        //    on its own, so a protected process is just skipped),
-        // 2) clear the file system cache, 3) purge the standby list
-        // (needs admin — without it this step is skipped and the
-        // result says so, instead of claiming a full clean).
-        // Returns how much memory became free, measured from the
-        // Available number before and after.
-        public static CleanResult Clean()
+        // --- Privileges (same idea as MemReduct): the standby purge
+        // needs SeProfileSingleProcessPrivilege and the file-cache
+        // clear needs SeIncreaseQuotaPrivilege. An admin account has
+        // them, but they are off by default, so turn them on for this
+        // process first. A failure here is not fatal — the clean
+        // still tries, it just may free less.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LUID
         {
+            public uint LowPart;
+            public int HighPart;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LUID_AND_ATTRIBUTES
+        {
+            public LUID Luid;
+            public uint Attributes;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TOKEN_PRIVILEGES
+        {
+            public uint PrivilegeCount;
+            public LUID_AND_ATTRIBUTES Privileges;
+        }
+
+        private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
+        private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+        private const uint TOKEN_QUERY = 0x0008;
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool LookupPrivilegeValue(string lpSystemName, string lpName, out LUID lpLuid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool AdjustTokenPrivileges(IntPtr TokenHandle,
+            [MarshalAs(UnmanagedType.Bool)] bool DisableAllPrivileges,
+            ref TOKEN_PRIVILEGES NewState, uint BufferLength,
+            IntPtr PreviousState, IntPtr ReturnLength);
+
+        private static bool EnablePrivilege(string name)
+        {
+            IntPtr token = IntPtr.Zero;
+            try
+            {
+                if (!OpenProcessToken(Process.GetCurrentProcess().Handle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out token))
+                    return false;
+                LUID luid;
+                if (!LookupPrivilegeValue(null, name, out luid))
+                    return false;
+                TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES();
+                tp.PrivilegeCount = 1;
+                tp.Privileges.Luid = luid;
+                tp.Privileges.Attributes = SE_PRIVILEGE_ENABLED;
+                return AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch { return false; }
+            finally
+            {
+                try { if (token != IntPtr.Zero) CloseHandle(token); } catch { }
+            }
+        }
+
+        private static void EnableCleanPrivileges()
+        {
+            try
+            {
+                EnablePrivilege("SeProfileSingleProcessPrivilege");
+                EnablePrivilege("SeIncreaseQuotaPrivilege");
+            }
+            catch { }
+        }
+
+        // Runs Super Clean: two passes over working sets, file cache,
+        // modified list and standby list. Returns how much memory
+        // became free, measured from the Available number before and
+        // after — the real number, never a guess.
+        public static CleanResult Clean(CleanOptions opts)
+        {
+            if (opts == null) opts = new CleanOptions();
             var result = new CleanResult();
             long beforeAvail = 0;
             try { beforeAvail = GetStats().AvailableBytes; } catch { }
 
-            // 1) Working sets.
-            try
+            EnableCleanPrivileges();
+
+            bool wantsStandbyWork = opts.Standby || opts.Modified;
+            if (wantsStandbyWork && !IsAdmin)
             {
-                Process[] procs;
-                try { procs = Process.GetProcesses(); } catch { procs = new Process[0]; }
-                foreach (Process p in procs)
+                result.Note = "Standby clean needs admin — right-click Run as administrator for Super Clean.";
+            }
+            if (wantsStandbyWork && IsAdmin) result.StandbyAttempted = true;
+
+            // Two passes: the first pass pushes pages out of working
+            // sets into the modified/standby lists, the second pass
+            // purges those lists — that is what frees the big chunk.
+            for (int pass = 1; pass <= 2; pass++)
+            {
+                // 1) Working sets.
+                if (opts.WorkingSets)
                 {
-                    IntPtr h = IntPtr.Zero;
                     try
                     {
-                        h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, p.Id);
-                        if (h != IntPtr.Zero && EmptyWorkingSet(h)) result.WorkingSetsEmptied++;
+                        Process[] procs;
+                        try { procs = Process.GetProcesses(); } catch { procs = new Process[0]; }
+                        foreach (Process p in procs)
+                        {
+                            IntPtr h = IntPtr.Zero;
+                            try
+                            {
+                                h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, p.Id);
+                                if (h != IntPtr.Zero && EmptyWorkingSet(h)) result.WorkingSetsEmptied++;
+                            }
+                            catch { }
+                            finally
+                            {
+                                try { if (h != IntPtr.Zero) CloseHandle(h); } catch { }
+                                try { p.Dispose(); } catch { }
+                            }
+                        }
                     }
-                    catch { }
-                    finally
-                    {
-                        try { if (h != IntPtr.Zero) CloseHandle(h); } catch { }
-                        try { p.Dispose(); } catch { }
-                    }
+                    catch (Exception ex) { Program.LogStartup("Clean working sets failed: " + ex.Message); }
+
+                    // Native "empty all working sets" as well.
+                    try { SendMemoryCommand(MemoryEmptyWorkingSets); } catch { }
                 }
-            }
-            catch (Exception ex) { App.LogStartup("Clean working sets failed: " + ex.Message); }
 
-            // 2) File system cache. Needs extra rights; a failure
-            // here is normal without admin and is not fatal.
-            try
-            {
-                result.CacheCleared = SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0);
-            }
-            catch (Exception ex) { App.LogStartup("Clean SetSystemFileCacheSize failed: " + ex.Message); }
-
-            // 3) Standby list purge. Needs admin.
-            if (IsAdmin)
-            {
-                result.StandbyAttempted = true;
-                try
+                // 2) File system cache. Needs extra rights; a failure
+                // here is normal without admin and is not fatal.
+                if (opts.FileCache)
                 {
-                    // Write modified pages out first, then purge.
-                    SendMemoryCommand(MemoryFlushModifiedList);
-                    result.StandbyPurged = SendMemoryCommand(MemoryPurgeStandbyList);
+                    try
+                    {
+                        if (SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0))
+                            result.CacheCleared = true;
+                    }
+                    catch (Exception ex) { Program.LogStartup("Clean SetSystemFileCacheSize failed: " + ex.Message); }
                 }
-                catch (Exception ex) { App.LogStartup("Clean standby purge failed: " + ex.Message); }
-            }
-            else
-            {
-                result.Note = "Standby clean needs admin — right-click Run as administrator for a full clean.";
+
+                // 3) Modified list, then standby, then low-priority
+                // standby — in that order, so flushed modified pages
+                // land in standby and get purged right after.
+                // Standby commands need admin; without it they are
+                // skipped and the result says so.
+                if (IsAdmin)
+                {
+                    if (opts.Modified)
+                    {
+                        try
+                        {
+                            if (SendMemoryCommand(MemoryFlushModifiedList))
+                                result.ModifiedFlushed = true;
+                        }
+                        catch (Exception ex) { Program.LogStartup("Clean flush modified failed: " + ex.Message); }
+                    }
+                    if (opts.Standby)
+                    {
+                        try
+                        {
+                            if (SendMemoryCommand(MemoryPurgeStandbyList))
+                                result.StandbyPurged = true;
+                        }
+                        catch (Exception ex) { Program.LogStartup("Clean purge standby failed: " + ex.Message); }
+                        try
+                        {
+                            if (SendMemoryCommand(MemoryPurgeLowPriorityStandbyList))
+                                result.LowPriorityPurged = true;
+                        }
+                        catch (Exception ex) { Program.LogStartup("Clean purge low-priority standby failed: " + ex.Message); }
+                    }
+                }
             }
 
             try
@@ -263,8 +424,11 @@ namespace MemBai
             }
             catch { }
 
-            App.LogStartup("Clean done. Freed=" + result.FreedBytes + " WorkingSets=" + result.WorkingSetsEmptied +
-                " Cache=" + result.CacheCleared + " Standby=" + result.StandbyPurged + " Admin=" + IsAdmin);
+            Program.LogStartup("Super Clean done. Freed=" + result.FreedBytes +
+                " WorkingSets=" + result.WorkingSetsEmptied +
+                " Cache=" + result.CacheCleared + " Modified=" + result.ModifiedFlushed +
+                " Standby=" + result.StandbyPurged + " LowPri=" + result.LowPriorityPurged +
+                " Admin=" + IsAdmin);
             return result;
         }
 
@@ -302,8 +466,7 @@ namespace MemBai
         {
             try
             {
-                string exe = Environment.ProcessPath;
-                if (string.IsNullOrEmpty(exe)) exe = Process.GetCurrentProcess().MainModule.FileName;
+                string exe = Process.GetCurrentProcess().MainModule.FileName;
                 var psi = new ProcessStartInfo();
                 psi.FileName = exe;
                 psi.UseShellExecute = true;
@@ -313,7 +476,7 @@ namespace MemBai
             }
             catch (Exception ex)
             {
-                App.LogStartup("RestartAsAdmin failed: " + ex.Message);
+                Program.LogStartup("RestartAsAdmin failed: " + ex.Message);
                 return false;
             }
         }
@@ -322,6 +485,14 @@ namespace MemBai
         {
             double gb = bytes / 1073741824.0;
             return gb.ToString("0.0") + " GB";
+        }
+
+        // Freed amount with 2 decimals, so "Freed 0.98 GB" reads
+        // like MemReduct's number.
+        public static string FormatFreedGB(long bytes)
+        {
+            double gb = bytes / 1073741824.0;
+            return gb.ToString("0.00") + " GB";
         }
     }
 }

@@ -1,39 +1,55 @@
 using Microsoft.Win32;
 using System;
-using Windows.Storage;
+using System.Diagnostics;
 
 namespace MemBai
 {
-    // Settings live in LocalSettings (one place for everything),
-    // except "Start with Windows", which has to be a Registry Run
-    // key so Windows starts the app at login.
+    // Settings live in the Registry, HKCU\Software\MemBai — the
+    // same pattern as the GamesBai WinForms launcher (no data
+    // folder). "Start with Windows" is a Registry Run key so
+    // Windows starts the app at login.
     public static class Settings
     {
-        private static ApplicationDataContainer Store
-        {
-            get { return ApplicationData.Current.LocalSettings; }
-        }
+        private const string KeyPath = @"Software\MemBai";
 
-        private static object Get(string key, object fallback)
+        private static object Get(string name, object fallback)
         {
             try
             {
-                object v = Store.Values[key];
-                if (v != null) return v;
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(KeyPath, false))
+                {
+                    if (key == null) return fallback;
+                    object v = key.GetValue(name);
+                    return v != null ? v : fallback;
+                }
             }
-            catch { }
-            return fallback;
+            catch { return fallback; }
         }
 
-        private static void Set(string key, object value)
+        private static void Set(string name, object value)
         {
-            try { Store.Values[key] = value; } catch { }
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(KeyPath))
+                {
+                    if (key == null) return;
+                    key.SetValue(name, value);
+                }
+            }
+            catch (Exception ex) { Program.LogStartup("Settings save failed: " + ex.Message); }
         }
+
+        private static bool GetBool(string name, bool fallback)
+        {
+            try { return Convert.ToInt32(Get(name, fallback ? 1 : 0)) != 0; } catch { return fallback; }
+        }
+
+        private static void SetBool(string name, bool value) { Set(name, value ? 1 : 0); }
 
         public static bool AutoClean
         {
-            get { return Convert.ToBoolean(Get("AutoClean", true)); }
-            set { Set("AutoClean", value); }
+            get { return GetBool("AutoClean", true); }
+            set { SetBool("AutoClean", value); }
         }
 
         public static int Threshold
@@ -50,8 +66,33 @@ namespace MemBai
 
         public static bool MinimizeToTray
         {
-            get { return Convert.ToBoolean(Get("MinimizeToTray", true)); }
-            set { Set("MinimizeToTray", value); }
+            get { return GetBool("MinimizeToTray", true); }
+            set { SetBool("MinimizeToTray", value); }
+        }
+
+        // Super Clean options — all on by default.
+        public static bool CleanWorkingSets
+        {
+            get { return GetBool("CleanWorkingSets", true); }
+            set { SetBool("CleanWorkingSets", value); }
+        }
+
+        public static bool CleanStandby
+        {
+            get { return GetBool("CleanStandby", true); }
+            set { SetBool("CleanStandby", value); }
+        }
+
+        public static bool CleanModified
+        {
+            get { return GetBool("CleanModified", true); }
+            set { SetBool("CleanModified", value); }
+        }
+
+        public static bool CleanFileCache
+        {
+            get { return GetBool("CleanFileCache", true); }
+            set { SetBool("CleanFileCache", value); }
         }
 
         public static string LastCleaned
@@ -86,8 +127,8 @@ namespace MemBai
 
         public static bool WinMax
         {
-            get { return Convert.ToBoolean(Get("WinMax", false)); }
-            set { Set("WinMax", value); }
+            get { return GetBool("WinMax", false); }
+            set { SetBool("WinMax", value); }
         }
 
         // ---- Start with Windows (Registry Run key) ----
@@ -117,9 +158,7 @@ namespace MemBai
                         if (key == null) return;
                         if (value)
                         {
-                            string exe = Environment.ProcessPath;
-                            if (string.IsNullOrEmpty(exe))
-                                exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                            string exe = Process.GetCurrentProcess().MainModule.FileName;
                             key.SetValue("MemBai", "\"" + exe + "\" --tray");
                         }
                         else
@@ -128,7 +167,7 @@ namespace MemBai
                         }
                     }
                 }
-                catch (Exception ex) { App.LogStartup("StartWithWindows failed: " + ex.Message); }
+                catch (Exception ex) { Program.LogStartup("StartWithWindows failed: " + ex.Message); }
             }
         }
     }

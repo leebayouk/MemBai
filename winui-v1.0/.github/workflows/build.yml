@@ -1,0 +1,49 @@
+name: Build MemBai
+
+# Builds the WinUI 3 memory cleaner on a Windows machine in the
+# cloud and uploads the standalone .exe and the setup.exe installer.
+# Runs automatically when code is pushed, or manually from the
+# Actions tab (Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore and publish the standalone exe
+        run: dotnet publish MemBai.csproj -c Release -p:PublishProfile=Standalone
+
+      - name: Show the XAML compiler output when the build fails
+        if: failure()
+        run: |
+          Get-ChildItem -Recurse -Filter output.json obj | ForEach-Object { Write-Host "--- $($_.FullName) ---"; Get-Content $_.FullName -Raw }
+          Get-ChildItem -Recurse -Filter *.g.cs obj | Select-Object -First 5 | ForEach-Object { Write-Host "--- $($_.FullName) ---" }
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+
+      - name: Build the setup.exe installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss'
+
+      - name: Upload the standalone exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: MemBai-exe
+          path: bin\Publish\MemBai.exe
+
+      - name: Upload the setup installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: MemBai-Setup
+          path: MemBai-Setup.exe
