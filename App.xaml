@@ -1,0 +1,23 @@
+<Application
+    x:Class="MemBai.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- MemBai shared brushes. Green accent, same style as
+                 the GamesBai Launcher. -->
+            <SolidColorBrush x:Key="BaiForm" Color="#0A0A12" />
+            <SolidColorBrush x:Key="BaiHeader" Color="#12121E" />
+            <SolidColorBrush x:Key="BaiCard" Color="#202034" />
+            <SolidColorBrush x:Key="BaiCardHover" Color="#2C2C4A" />
+            <SolidColorBrush x:Key="BaiText" Color="#F5F5F5" />
+            <SolidColorBrush x:Key="BaiMuted" Color="#9A9AB0" />
+            <SolidColorBrush x:Key="BaiBorder" Color="#3A3A55" />
+            <SolidColorBrush x:Key="BaiAccent" Color="#22C55E" />
+            <SolidColorBrush x:Key="BaiAccent2" Color="#1A9E4B" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>MemBai</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Unpackaged: runs as a plain .exe, no Store/MSIX install needed. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Standalone publish: one .exe that carries the .NET runtime and
+         the Windows App SDK inside it, so it runs on any Windows 10/11
+         PC without installing anything else. Do NOT turn on
+         PublishTrimmed: trimming breaks WinUI 3. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- NETSDK1244 is suppressed on purpose: the Windows App SDK
+         REQUIRES IncludeAllContentForSelfExtract=true for a
+         single-file WinUI app (DLL SxS redirection — setting it
+         false makes the build fail outright), so the warning is
+         unavoidable here and the extraction is intentional. -->
+    <NoWarn>NETSDK1244</NoWarn>
+    <SelfContained>true</SelfContained>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>MemBai</AssemblyName>
+    <Version>1.0.0</Version>
+    <Win32Icon>Assets\MemBai.ico</Win32Icon>
+  </PropertyGroup>
+  <!-- The tray icon file, copied next to the .exe on publish (the
+       single-file bundle does not carry it as a loose file, and the
+       tray loader reads it from disk). The installer ships it too. -->
+  <ItemGroup>
+    <Content Include="Assets\MemBai.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240607001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.22621.2428" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="app.manifest" />
+  </ItemGroup>
+</Project>
