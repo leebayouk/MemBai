@@ -4,13 +4,13 @@
 
 **An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.11-22c55e?style=for-the-badge)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-v1.5.12-22c55e?style=for-the-badge)](../../releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
 [![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
 [![Size](https://img.shields.io/badge/Size-%7E130%20KB-10b981?style=for-the-badge)](#-download--install)
 
-[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1511) • [💚 About MemBai](#about-membai)
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1512) • [💚 About MemBai](#about-membai)
 
 </div>
 
@@ -18,7 +18,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.11:** 📝 **About has more info!** — the About box now says more about how MemBai was made. 🖱️ **Tray menu is shorter!** — just Show MemBai, Game Mode, About MemBai, Check for updates automatically, and Exit.
+> ✨ **New in v1.5.12:** ⚡ **Super Clean is faster!** — working sets are now trimmed 4 at a time instead of one by one, and the process list is read once per clean. 🔄 **Updates are found faster!** — first check 5 seconds after startup, then every 30 minutes, and opening the window or the tray menu checks at once too.
 
 ---
 
@@ -48,7 +48,7 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
 - 🔔 **Minimise to tray** — left-click the tray icon to show or hide the window, right-click it for Show MemBai / Game Mode / About MemBai / Check for updates automatically / Exit.
 - 👆 **About MemBai** — click the green M logo in the top-left corner (or the version number, or About MemBai in the tray menu) to see who made MemBai and how it was built! 💚
-- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 20 seconds after it starts, then every hour, even while it sits in the tray — and can update itself. A failed check really retries in 15 minutes, and every check is logged. When an update is found while the window is hidden, the tray tooltip says an update is waiting and a balloon comes back every hour while it waits, and opening the window offers the update at once. When an update is found while the window is open, it shows a What's New prompt. When there is no update it stays silent. After an update the new version always opens its window and shows a What's New window with what changed. Click **Check for updates** in the header any time to check right now. ✨
+- 🔄 **Automatic updates** — MemBai checks for new versions by itself: 5 seconds after it starts, then every 30 minutes, even while it sits in the tray — and can update itself. Opening the window or the tray menu also checks at once when the last check is over 30 minutes old. A failed check really retries in 15 minutes, and every check is logged. When an update is found while the window is hidden, the tray tooltip says an update is waiting and a balloon comes back every hour while it waits, and opening the window offers the update at once. When an update is found while the window is open, it shows a What's New prompt. When there is no update it stays silent. After an update the new version always opens its window and shows a What's New window with what changed. Click **Check for updates** in the header any time to check right now. ✨
 - 🌙 **Dark, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
 - 🪶 **Tiny and fast** — one small MemBai.exe, about 130 KB. No installer, no bloat, no ads.
 
@@ -102,6 +102,12 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.12
+
+- ⚡ **Super Clean is faster!** — working sets are now trimmed 4 at a time instead of one by one, and the process list is read once per clean instead of once per pass. Same clean, same freed amount, just quicker. Light and Standard get the same speedup — and tiny processes (under 8 MB of working set) are skipped, since they have almost nothing to free.
+- 🔄 **Updates are found faster!** — first check 5 seconds after startup (was 20), then every 30 minutes (was 1 hour). Opening the window or the tray menu also checks at once when the last check is over 30 minutes old. A failed check still retries in 15 minutes, and the once-a-day rule still applies only to the update prompt, not the check.
+- 💚 Everything else from v1.5.11 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.11
 
@@ -222,6 +228,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.12** — Super Clean is faster, updates are found faster. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.11** — About has more info, tray menu is shorter, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.10** — Gauge track is back, tray menu hover fixed and menu smaller. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.9** — Tray menu redesigned (dark like the app, green checkmarks, more compact). See [CHANGELOG.md](CHANGELOG.md).

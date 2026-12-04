@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace MemBai
 {
@@ -46,6 +49,17 @@ namespace MemBai
     // v1.4.0: Light (working sets only, 1 pass) and Standard
     // (working sets + file cache + modified, 1 pass) profiles
     // join Super (everything, 2 passes) — see CleanProfile.
+    //
+    // v1.5.12: working sets are trimmed in PARALLEL (4 workers)
+    // instead of one process at a time, and the process list is
+    // enumerated ONCE per clean and reused for both passes —
+    // v1.5.11 re-enumerated it at the start of every pass.
+    // Processes with a working set under 8 MB are skipped
+    // (almost nothing to free there, and opening them costs
+    // more than the trim saves). The file-cache / modified /
+    // standby steps are single system calls, so they are
+    // unchanged. The freed amount is still the real measured
+    // Available after minus before.
     public static class MemoryCleaner
     {
         // ---------- Current RAM numbers ----------
@@ -430,6 +444,43 @@ namespace MemBai
             }
             if (wantsStandbyWork && IsAdmin) result.StandbyAttempted = true;
 
+            // v1.5.12: the process list is enumerated ONCE per
+            // clean and reused for both passes — v1.5.11 called
+            // Process.GetProcesses() again at the start of every
+            // pass. Only the process ids whose working set is
+            // worth trimming are kept (8 MB or more — a smaller
+            // one has almost nothing to free, and opening it
+            // costs more than the trim saves). The app's own
+            // process is NOT skipped: v1.5.11 trimmed it too,
+            // and trimming it is harmless. Processes that cannot
+            // be opened (protected / system ones) are still
+            // skipped by the OpenProcess check inside the trim,
+            // exactly as before. WorkingSet64 is read from the
+            // handle the Process object already holds, so this
+            // is one cheap query per process — no new handle is
+            // opened here.
+            int[] trimIds = null;
+            if (doWs)
+            {
+                try
+                {
+                    var ids = new List<int>();
+                    Process[] procs;
+                    try { procs = Process.GetProcesses(); } catch { procs = new Process[0]; }
+                    foreach (Process p in procs)
+                    {
+                        try
+                        {
+                            if (p.WorkingSet64 >= 8L * 1024 * 1024) ids.Add(p.Id);
+                        }
+                        catch { }
+                        finally { try { p.Dispose(); } catch { } }
+                    }
+                    trimIds = ids.ToArray();
+                }
+                catch (Exception ex) { Program.LogStartup("Clean process list failed: " + ex.Message); trimIds = new int[0]; }
+            }
+
             // Two passes: the first pass pushes pages out of working
             // sets into the modified/standby lists, the second pass
             // purges those lists — that is what frees the big chunk.
@@ -441,23 +492,55 @@ namespace MemBai
                     ReportProgress(onProgress, pass, passes, "working sets");
                     try
                     {
-                        Process[] procs;
-                        try { procs = Process.GetProcesses(); } catch { procs = new Process[0]; }
-                        foreach (Process p in procs)
+                        int[] ids = trimIds ?? new int[0];
+                        int emptied = 0;
+                        int done = 0;
+                        int lastBucket = 0;
+                        object progressLock = new object();
+                        // v1.5.12: trim in PARALLEL — 4 workers,
+                        // each process handled by exactly one
+                        // worker, each with its own handle, so
+                        // one slow or protected process never
+                        // blocks the others. EmptyWorkingSet on
+                        // DIFFERENT processes from different
+                        // threads is safe (separate handles,
+                        // separate processes); the same process
+                        // is never trimmed twice at once because
+                        // the list is split by process id. No
+                        // log calls run inside the workers:
+                        // LogStartup has no lock, so concurrent
+                        // writes from 4 threads could lose a
+                        // line — errors here are swallowed, as
+                        // they were in the sequential loop.
+                        Parallel.ForEach(ids, new ParallelOptions { MaxDegreeOfParallelism = 4 }, id =>
                         {
                             IntPtr h = IntPtr.Zero;
                             try
                             {
-                                h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, p.Id);
-                                if (h != IntPtr.Zero && EmptyWorkingSet(h)) result.WorkingSetsEmptied++;
+                                h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, id);
+                                if (h != IntPtr.Zero && EmptyWorkingSet(h)) Interlocked.Increment(ref emptied);
                             }
                             catch { }
-                            finally
+                            finally { try { if (h != IntPtr.Zero) CloseHandle(h); } catch { } }
+                            // Progress in quarters, so the status
+                            // line keeps moving during the long
+                            // working-sets step instead of sitting
+                            // still until the step ends.
+                            int d = Interlocked.Increment(ref done);
+                            int bucket = ids.Length > 0 ? (d * 4 / ids.Length) : 4;
+                            if (bucket > 0)
                             {
-                                try { if (h != IntPtr.Zero) CloseHandle(h); } catch { }
-                                try { p.Dispose(); } catch { }
+                                lock (progressLock)
+                                {
+                                    if (bucket > lastBucket)
+                                    {
+                                        lastBucket = bucket;
+                                        ReportProgress(onProgress, pass, passes, "working sets (" + (bucket * 25) + "%)");
+                                    }
+                                }
                             }
-                        }
+                        });
+                        result.WorkingSetsEmptied += emptied;
                     }
                     catch (Exception ex) { Program.LogStartup("Clean working sets failed: " + ex.Message); }
 

@@ -401,13 +401,15 @@ namespace MemBai
             // started HERE, in the constructor — not in Load — so
             // it also runs when the app starts minimised to the
             // tray (Start with Windows uses --tray). First check
-            // 20 seconds after startup, then every 1 hour
-            // (v1.5.5: was 6 hours — a user who leaves the app
-            // in the tray must not wait half a day to hear about
-            // a new version; a failed check retries in 15
-            // minutes, see SetUpdateTimerInterval).
+            // 5 seconds after startup (v1.5.12: was 20 seconds —
+            // the app is already up by then, and the check runs
+            // on a background thread, so it cannot slow the
+            // window opening), then every 30 minutes (v1.5.12:
+            // was 1 hour — a new version should be seen sooner;
+            // a failed check retries in 15 minutes, see
+            // SetUpdateTimerInterval).
             updateTimer = new Timer();
-            updateTimer.Interval = 20000;
+            updateTimer.Interval = 5000;
             updateTimer.Tick += UpdateTimer_Tick;
             updateTimer.Start();
 
@@ -2134,13 +2136,15 @@ namespace MemBai
         //      window was hidden in the tray, so it could never
         //      be seen. Manual "Check for updates" worked — that
         //      is why the bug looked like "automatic check only".
-        // FIX: a timer started in the constructor fires 20 seconds
-        // after startup and every 6 hours after that, whether the
-        // window is visible or in the tray. A failed check does
-        // NOT count as checked, so it retries on the next tick. A
-        // successful check stamps the day. The prompt shows at
-        // most once per day per version. Every attempt and result
-        // is logged to %LocalAppData%\\MemBai\\startup.log.
+        // FIX: a timer started in the constructor fires 5 seconds
+        // after startup (v1.5.12: was 20 seconds) and every 30
+        // minutes after that (v1.5.12: was 1 hour, before that 6
+        // hours), whether the window is visible or in the tray. A
+        // failed check does NOT count as checked, so it retries
+        // on the next tick. A successful check stamps the day.
+        // The prompt shows at most once per day per version.
+        // Every attempt and result is logged to
+        // %LocalAppData%\\MemBai\\startup.log.
         // v1.5.5: the CHECK and the PROMPT are now decoupled.
         // Before, a successful morning check stamped the day, so
         // a release published that afternoon was never seen until
@@ -2148,9 +2152,10 @@ namespace MemBai
         // yet) waited a full 6 hours before retrying. That is why
         // the auto-update "did not find new updates": the check
         // ran once, at the worst moment, then went quiet.
-        // Now the CHECK runs every 1 hour no matter what (not
-        // 6 hours — a user who leaves the app in the tray must
-        // not wait half a day to hear about a new version), a
+        // Now the CHECK runs every 30 minutes no matter what
+        // (v1.5.12: was 1 hour — a new version should be seen
+        // sooner, and 30 minutes is still far inside GitHub's
+        // 60-requests-per-hour limit for the update API), a
         // failed check retries in 15 minutes, and the once-a-day
         // rule applies ONLY to the prompt (see UpdateCheckDone).
         // A stashed update is offered again here, but the balloon
@@ -2161,8 +2166,8 @@ namespace MemBai
         // later — the "retry in 15 minutes" branch could never
         // fire in 15 minutes. The interval is now SET by the
         // check result (see SetUpdateTimerInterval): 15 minutes
-        // after a failure, 1 hour after a success, 1 hour while
-        // an update waits. The spacing guards below only make
+        // after a failure, 30 minutes after a success, 30 minutes
+        // while an update waits. The spacing guards below only make
         // sense because the interval now matches them.
         private void UpdateTimer_Tick(object sender, EventArgs e)
         {
@@ -2196,7 +2201,7 @@ namespace MemBai
                     if ((DateTime.UtcNow - lastUpdateCheckUtc).TotalMinutes < 15) return;
                 }
                 else if (lastUpdateCheckUtc != DateTime.MinValue &&
-                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalHours < 1) return;
+                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalMinutes < 30) return;
                 RunAutoUpdateCheck();
             }
             catch { }
@@ -2204,16 +2209,16 @@ namespace MemBai
 
         // v1.5.5: the timer interval follows the last result —
         // this is what makes the retry / re-offer timing real
-        // instead of a comment. 20s first tick is set in the
-        // constructor; after that, 1 hour normally, 15 minutes
-        // after a failed check.
+        // instead of a comment. 5s first tick is set in the
+        // constructor; after that, 30 minutes normally (v1.5.12:
+        // was 1 hour), 15 minutes after a failed check.
         private void SetUpdateTimerInterval(bool failed)
         {
             try
             {
                 if (updateTimer == null) return;
-                updateTimer.Interval = failed ? 15 * 60 * 1000 : 60 * 60 * 1000;
-                Program.LogStartup("Update check: next check in " + (failed ? "15 minutes (last check failed)" : "1 hour"));
+                updateTimer.Interval = failed ? 15 * 60 * 1000 : 30 * 60 * 1000;
+                Program.LogStartup("Update check: next check in " + (failed ? "15 minutes (last check failed)" : "30 minutes"));
             }
             catch { }
         }
@@ -2690,6 +2695,26 @@ namespace MemBai
                     showRequestedDuringMenu = false;
                     try { if (trayClickTimer != null) trayClickTimer.Stop(); } catch { }
                     trayClickPending = false;
+                    // v1.5.12: opening the tray menu also refreshes
+                    // the update check when the last one is over 30
+                    // minutes old — so a user who opens the tray to
+                    // look for an update actually checks, instead
+                    // of seeing a stale "latest" state. Same guard
+                    // as ShowFromTray: the toggle must be on, no
+                    // check may be running, and the check itself
+                    // runs on a background thread (RunAutoUpdateCheck),
+                    // so the menu still opens at once.
+                    try
+                    {
+                        if (Settings.AutoUpdateCheck && !updateCheckInFlight &&
+                            (lastUpdateCheckUtc == DateTime.MinValue ||
+                             (DateTime.UtcNow - lastUpdateCheckUtc).TotalMinutes >= 30))
+                        {
+                            Program.LogStartup("Update check: tray menu opened — last check over 30 minutes ago, checking now");
+                            RunAutoUpdateCheck();
+                        }
+                    }
+                    catch { }
                 };
                 // v1.5.3: MouseDown(Right) only records WHEN the
                 // right button went down — a balloon click that
@@ -2845,7 +2870,7 @@ namespace MemBai
                 ShowWindow("ShowFromTray");
                 // A stashed update is offered the moment the user
                 // opens the window on purpose — instead of waiting
-                // for the next 6-hour timer tick.
+                // for the next timer tick.
                 if (pendingUpdateRel != null && !whatsNewOpen && !cleaning)
                 {
                     UpdateChecker.ReleaseInfo rel = pendingUpdateRel;
@@ -2856,17 +2881,17 @@ namespace MemBai
                 }
                 try { RefreshUpdateTooltip(); } catch { }
                 // v1.5.5: opening the window also refreshes the
-                // update check when the last one is over an hour
-                // old — so a user who opens MemBai hears about a
-                // new version at once instead of waiting for the
-                // next hourly tick.
+                // update check when the last one is over 30
+                // minutes old (v1.5.12: was 1 hour) — so a user
+                // who opens MemBai hears about a new version at
+                // once instead of waiting for the next tick.
                 try
                 {
                     if (Settings.AutoUpdateCheck && !updateCheckInFlight &&
                         (lastUpdateCheckUtc == DateTime.MinValue ||
-                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalHours >= 1))
+                         (DateTime.UtcNow - lastUpdateCheckUtc).TotalMinutes >= 30))
                     {
-                        Program.LogStartup("Update check: window opened — last check over an hour ago, checking now");
+                        Program.LogStartup("Update check: window opened — last check over 30 minutes ago, checking now");
                         RunAutoUpdateCheck();
                     }
                 }
