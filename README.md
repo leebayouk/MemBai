@@ -18,7 +18,19 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.12:** ⚡ **Super Clean is faster!** — working sets are now trimmed 4 at a time instead of one by one, and the process list is read once per clean. 🔄 **Updates are found faster!** — first check 5 seconds after startup, then every 30 minutes, and opening the window or the tray menu checks at once too.
+> ✨ **New in v1.5.12:** ⚡ Super Clean is faster, and 🔄 updates are found faster — first check 5 seconds after startup, then every 30 minutes.
+
+---
+
+## ⚡ Why MemBai?
+
+Most RAM cleaners are either ugly grey windows from 2005, or bloated apps that eat the very RAM they claim to free. MemBai is neither:
+
+* **🪶 Tiny:** one MemBai.exe, about 130 KB. No installer, no bloat, no ads — just run it.
+* **⚡ Fast:** Super Clean trims working sets 4 at a time and reads the process list once, so the full clean finishes quicker — and the freed amount it shows is **measured**, never guessed.
+* **🎮 Made for gaming:** Game Mode cleans once before you play, then pauses auto-clean while your game is fullscreen so it never stutters your game.
+* **🔄 Keeps itself fresh:** it checks for updates 5 seconds after startup and every 30 minutes after that, and one click updates it — with a What's New so you always know what changed.
+* **🌙 Light in the tray:** while it sits hidden in the tray it checks RAM every 5 seconds and does no graph, gauge or hogs work at all — and the tray icon still changes colour with your RAM.
 
 ---
 
