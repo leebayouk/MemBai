@@ -24,6 +24,7 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 
 - 🎮 **Game Mode** — turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game. Find it in the header or in the tray menu!
 - 🪟 **Mini Mode** — a tiny window (340×130) that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu. Expand brings the full window back!
+- 🚪 **Close to tray** — closing the window (✕) keeps MemBai running in the tray, so auto-clean and Game Mode keep working. Right-click the tray icon and pick Exit to quit for real!
 - 🎯 **Big animated RAM gauge** — green when RAM is fine, orange when it's high, red when it's very high. You can tell how your PC is doing at a glance!
 - 📈 **Live 60-second graph** — your RAM usage over the last minute, updating every second.
 - 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard. (Look, no kill button — we just show you who's eating your RAM! 👀)
@@ -76,7 +77,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 - Pick a **theme** 🎨 from the swatches in the bottom bar — Green, Purple, Blue, Red or Gold!
 - **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it.
 - **Start with Windows** 🚀 starts MemBai quietly in the tray at login.
-- **Esc** minimises to the tray, **Ctrl+Q** quits. ⌨️
+- **Esc** minimises to the tray, **Ctrl+Q** quits. Closing the window (✕) keeps MemBai in the tray — right-click the tray icon and pick Exit to quit for real. ⌨️
 
 ---
 
@@ -84,6 +85,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 - 🎮 **Game Mode is here!** Turn it on and MemBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game — it starts again when you are back on the desktop. Find it in the header, or in the tray menu.
 - 🪟 **Mini Mode is here too!** A tiny window that stays on top of your game with just your RAM % and a Clean button. Tap the Mini button in the header, or Mini Mode in the tray menu, to switch — Expand brings the full window back. (Ctrl+M switches too, Esc in Mini goes back to full.)
+- 🚪 **Closing the window now keeps MemBai running in the tray** — right-click the tray icon and pick Exit to quit for real.
 - ✨ Everything else from v1.2.1 is still here: themes, dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.2.1

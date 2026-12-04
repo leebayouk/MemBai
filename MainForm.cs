@@ -27,6 +27,12 @@ namespace MemBai
     //     menu, Ctrl+M, Esc in Mini goes back to full. Mini is a
     //     second view of the same MainForm — one engine, one set
     //     of timers, shared theme and Game Mode state.
+    //   - CLOSE TO TRAY: the close button / Alt+F4 hides MemBai
+    //     to the tray instead of quitting (timers and auto-clean
+    //     keep running). Real quit is tray Exit, Ctrl+Q, or the
+    //     updater / Restart-as-admin flows — those set the
+    //     realExit flag before Close(), or the update would never
+    //     happen (update.bat waits for MemBai.exe to exit).
     //
     // v1.2.1 changes:
     //   - THEMES: same 5 themes as the GamesBai Launcher — Green,
@@ -82,6 +88,10 @@ namespace MemBai
         private int tickCount = 0;
         private bool wasMaximizedBeforeMin = false;
         private bool gameModeOn = false;
+        // True only when MemBai must REALLY quit (tray Exit,
+        // Ctrl+Q, updater, Restart as admin). Every other Close()
+        // is intercepted in FormClosing and hides to the tray.
+        private bool realExit = false;
         private bool fullscreenNow = false;
         private Timer fullscreenTimer;
         private MiniForm miniForm = null;
@@ -545,7 +555,7 @@ namespace MemBai
             btnMax.Click += (s, e) => { try { ToggleMaximize(); } catch { } };
             header.Controls.Add(btnMax);
 
-            btnClose = MakeTitleButton("✕", "Close");
+            btnClose = MakeTitleButton("✕", "Close to tray — Exit from the tray menu to quit");
             btnClose.FlatAppearance.MouseOverBackColor = Theme.Red;
             btnClose.FlatAppearance.MouseDownBackColor = Theme.Red;
             btnClose.Click += (s, e) => { try { Close(); } catch { } };
@@ -841,6 +851,10 @@ namespace MemBai
                 {
                     if (MemoryCleaner.RestartAsAdmin())
                     {
+                        // Real exit: the new admin copy needs this
+                        // process gone. (Plain Close() would now
+                        // just hide to the tray.)
+                        realExit = true;
                         try { Close(); } catch { }
                     }
                     else
@@ -1334,18 +1348,7 @@ namespace MemBai
 
         public void HideToTrayFromMini()
         {
-            try
-            {
-                if (miniForm != null && miniForm.Visible) miniForm.Hide();
-                Hide();
-                ShowInTaskbar = false;
-                if (!trayBalloonShown)
-                {
-                    trayBalloonShown = true;
-                    ShowBalloon("MemBai", "MemBai is still running here — click the tray icon to open it.");
-                }
-            }
-            catch { }
+            try { HideToTray(); } catch { }
         }
 
         private void UpdateTotalsLabel()
@@ -1898,6 +1901,11 @@ namespace MemBai
             {
                 if (UpdateChecker.StartUpdater(path))
                 {
+                    // Real exit: update.bat waits for MemBai.exe
+                    // to exit before swapping the exe in — hiding
+                    // to the tray here would stall the update
+                    // forever.
+                    realExit = true;
                     try { Close(); } catch { }
                 }
                 else
@@ -1952,8 +1960,16 @@ namespace MemBai
 
                 trayMenu.Items.Add(new ToolStripSeparator());
 
+                // Hint: closing the window now keeps MemBai in
+                // the tray — Exit here is the way to quit for real
+                // (Ctrl+Q does the same). Disabled, so it can never
+                // be clicked by accident.
+                var hintItem = new ToolStripMenuItem("Closing the window keeps MemBai in the tray — Exit to quit");
+                hintItem.Enabled = false;
+                trayMenu.Items.Add(hintItem);
+
                 var exitItem = new ToolStripMenuItem("Exit");
-                exitItem.Click += (s, e) => { try { Close(); } catch { } };
+                exitItem.Click += (s, e) => { try { realExit = true; Close(); } catch { } };
                 trayMenu.Items.Add(exitItem);
 
                 trayIcon = new NotifyIcon();
@@ -2073,7 +2089,27 @@ namespace MemBai
                 else if (e.Control && e.KeyCode == Keys.Q)
                 {
                     e.Handled = true;
+                    realExit = true;
                     Close();
+                }
+            }
+            catch { }
+        }
+
+        // Hide the main window (and Mini, if it is showing) to
+        // the tray. Timers keep running, so auto-clean and Game Mode
+        // keep working in the background. The balloon shows once.
+        public void HideToTray()
+        {
+            try
+            {
+                if (miniForm != null && miniForm.Visible) miniForm.Hide();
+                Hide();
+                ShowInTaskbar = false;
+                if (!trayBalloonShown)
+                {
+                    trayBalloonShown = true;
+                    ShowBalloon("MemBai", "MemBai is still running here — click the tray icon to open it.");
                 }
             }
             catch { }
@@ -2081,8 +2117,26 @@ namespace MemBai
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            // Stop the timers first, so a closed window cannot keep
-            // firing and touching disposed controls.
+            // CLOSE = HIDE TO TRAY (v1.3.0): the close button, Alt+F4
+            // and any plain Close() only hide the window — MemBai
+            // keeps running in the tray. Only a real exit (tray
+            // Exit, Ctrl+Q, updater, Restart as admin) or Windows
+            // shutting down / Task Manager really quits. The
+            // realExit flag is the discriminator: the code paths
+            // that call Close() for real also set it — CloseReason
+            // alone cannot tell them apart (they all arrive here
+            // as UserClosing).
+            if (!realExit && e.CloseReason != CloseReason.WindowsShutDown &&
+                e.CloseReason != CloseReason.TaskManagerClosing &&
+                e.CloseReason != CloseReason.ApplicationExitCall)
+            {
+                e.Cancel = true;
+                try { HideToTray(); } catch { }
+                return;
+            }
+            // Real exit from here on: stop the timers first, so a
+            // closed window cannot keep firing and touching
+            // disposed controls.
             try { if (refreshTimer != null) refreshTimer.Stop(); } catch { }
             try { if (animTimer != null) animTimer.Stop(); } catch { }
             try { if (fullscreenTimer != null) fullscreenTimer.Stop(); } catch { }

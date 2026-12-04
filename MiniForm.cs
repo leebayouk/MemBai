@@ -15,9 +15,10 @@ namespace MemBai
     // it owns no timers, no cleaning engine and no settings of its
     // own. MainForm pushes stats to it every second (RefreshStats),
     // its Clean button calls MainForm.RequestClean(), and it shares
-    // the theme and Game Mode state. Closing Mini (Alt+F4 / Esc)
-    // goes back to the full window — it never quits the app.
-    // Quitting is only via tray Exit, Ctrl+Q, or the full window.
+    // the theme and Game Mode state. Esc goes back to the full
+    // window; Alt+F4 goes to the tray, same as the main window.
+    // Mini never quits the app. Quitting is only via tray Exit,
+    // Ctrl+Q, or the full window.
     public class MiniForm : Form
     {
         [DllImport("user32.dll")]
@@ -217,8 +218,10 @@ namespace MemBai
         {
             if (!forceClose)
             {
+                // Closing Mini goes to the tray too (same rule as
+                // the main window) — never back to full, never quit.
                 e.Cancel = true;
-                try { main.ShowFullMode(); } catch { }
+                try { main.HideToTray(); } catch { }
             }
         }
 
