@@ -3,6 +3,12 @@
 All versions of RamBai, newest first. No personal names — just what
 changed, in simple English. (Before v1.5.14 the app was called MemBai.)
 
+## v1.5.16
+
+- ⚠️ Super Clean now warns you first — before a manual Super Clean starts, a small dark warning dialog says it is aggressive and your PC may freeze or stutter for a few seconds, so save your work first. "Clean anyway" runs the clean exactly as before; "Cancel" (or Esc, or X) stops it — nothing is cleaned, no history is written, and the 60-second cool-down never starts. Tick "Don't show this again" and it never pops up again (saved in the Registry as SuperCleanWarningDismissed; there is no settings screen to turn it back on — delete that value to see it again). Light and Standard never show the warning, and auto-clean and Game Mode's clean-on-turn-on never show it either (a popup while gaming would be wrong).
+- 📝 Size fixed — the About box and the README now say "about 140 KB" (they said 130 KB, but the exe grew a little with the new icon and features).
+- Everything else from v1.5.15 is unchanged: RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.15
 
 - 🚀 Super Clean is faster — three changes, all measured first in a harness (a dirty PC with ~180 processes, 1.8 GB standby): (1) the trim workers now follow the CPU — min(ProcessorCount, 8) instead of the fixed 4 from v1.5.12, so on a Ryzen 5 3600 (6 cores / 12 threads) that is 8 workers (worth roughly 30 ms on a dirty PC); (2) the file-cache clear now runs on its own thread at the same time as the working-set trims instead of after them (worth ~40 ms over two passes, freed amount unchanged); (3) the second pass is now adaptive — after pass 1, if it freed under 100 MB the PC is already clean, so pass 2 is skipped and the clean finishes in about half the time (a just-cleaned PC: ~360 ms down to ~180 ms in the harness). When pass 1 freed a lot (the normal dirty-PC clean), pass 2 still runs and frees its usual second chunk. Harness totals: dirty PC 1.10 s → 1.04 s with the same 2.19 GB freed; just-cleaned PC 0.36 s → 0.18 s. The honest limit: the standby purge (~620 ms) and the modified-list flush (~150 ms) are single Windows calls no code can parallelise, so they still dominate the clean — the real-PC time is for you to confirm, and it is now shown in the app.

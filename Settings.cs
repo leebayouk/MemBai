@@ -151,6 +151,18 @@ namespace RamBai
             set { SetBool("CleanWorkingSets", value); }
         }
 
+        // v1.5.16: the Super Clean warning dialog was dismissed
+        // ("Don't show this again"). The dialog is only ever
+        // shown for a manual Super Clean click — never for
+        // auto-clean or Game Mode — so this only silences that
+        // one dialog. There is no settings screen to turn it
+        // back on; delete this value to see it again.
+        public static bool SuperCleanWarningDismissed
+        {
+            get { return GetBool("SuperCleanWarningDismissed", false); }
+            set { SetBool("SuperCleanWarningDismissed", value); }
+        }
+
         public static bool CleanStandby
         {
             get { return GetBool("CleanStandby", true); }

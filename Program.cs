@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace RamBai
 {
-    // RamBai v1.5.15 (WinForms) — a memory cleaner like MemReduct, with
+    // RamBai v1.5.16 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
@@ -19,17 +19,17 @@ namespace RamBai
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.15";
-        public const string AppVersionDisplay = "v1.5.15";
+        public const string AppVersion = "1.5.16";
+        public const string AppVersionDisplay = "v1.5.16";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.15 says the same thing in the same words.
+        // for v1.5.16 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F680 Super Clean is faster — the trims now use up to 8 workers (your CPU's count), the file-cache clear runs at the same time as the trims, and the second pass is skipped when the first pass freed almost nothing, so a clean on an already-clean PC finishes in about half the time. The standby purge itself is one Windows call and cannot be made faster, so the big win is on repeat cleans.\n" +
-            "And now every clean shows how long it took, right next to the freed amount: \"Freed 1.77 GB in 2.3s\".\n" +
-            "Everything else from v1.5.14 is still here: RamBai (click the R logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+            "\u26A0\uFE0F Super Clean now warns you first — before a manual Super Clean starts, a small warning says it is aggressive and your PC may freeze or stutter for a few seconds, so save your work first. Press \"Clean anyway\" to go ahead, or \"Cancel\" to stop. Tick \"Don't show this again\" and it never pops up again. Light and Standard never show it, and auto-clean and Game Mode never show it either.\n" +
+            "Also fixed: the size now reads \"about 140 KB\" in the About box and the README (it said 130 KB, but the exe grew a little with the new icon and features).\n" +
+            "Everything else from v1.5.15 is still here: RamBai (click the R logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
         // The green R icon, loaded from the embedded resource
         // (RamBai.ico). The window and the tray icon use this, so
         // they show the real RamBai icon.

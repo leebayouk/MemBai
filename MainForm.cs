@@ -1009,7 +1009,43 @@ namespace RamBai
             btnClean.FlatAppearance.BorderSize = 0;
             btnClean.FlatAppearance.MouseOverBackColor = Ui.AccentDark;
             btnClean.Cursor = Cursors.Hand;
-            btnClean.Click += (s, e) => { DoClean(false); };
+            btnClean.Click += (s, e) =>
+            {
+                // v1.5.16: warn before a MANUAL Super Clean — it
+                // is aggressive and the PC can freeze or stutter
+                // for a few seconds. Light / Standard never show
+                // it, and auto-clean / Game Mode never show it
+                // either (they call DoClean directly, below).
+                // Cancel (or Esc / X) aborts: DoClean never runs,
+                // so nothing is cleaned, no history is written
+                // and the 60-second cool-down never starts.
+                // "Don't show this again" is only saved when the
+                // user clicks "Clean anyway" — cancelling changes
+                // nothing. If the dialog itself fails to open,
+                // fail closed: do not clean without the warning.
+                if (currentProfile == MemoryCleaner.CleanProfile.Super &&
+                    !Settings.SuperCleanWarningDismissed)
+                {
+                    bool proceed = false;
+                    try
+                    {
+                        using (var warn = new SuperCleanWarningForm())
+                        {
+                            if (warn.ShowDialog(this) == DialogResult.OK)
+                            {
+                                proceed = true;
+                                if (warn.DontShowAgain)
+                                {
+                                    try { Settings.SuperCleanWarningDismissed = true; } catch { }
+                                }
+                            }
+                        }
+                    }
+                    catch { proceed = false; }
+                    if (!proceed) return;
+                }
+                DoClean(false);
+            };
             leftCard.Controls.Add(btnClean);
 
             // ---- Clean Profiles (v1.4.0): Light / Standard / Super ----

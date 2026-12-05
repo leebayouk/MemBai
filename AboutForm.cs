@@ -109,7 +109,7 @@ namespace RamBai
             Controls.Add(lblHow);
 
             var lblBody = new Label();
-            lblBody.Text = "Built in WinForms with .NET Framework 4.8 — one small exe, about 130 KB, nothing to install.\r\n" +
+            lblBody.Text = "Built in WinForms with .NET Framework 4.8 — one small exe, about 140 KB, nothing to install.\r\n" +
                 "A real memory engine: it trims working sets, clears the file cache, and flushes the standby and modified lists.\r\n" +
                 "Clean Profiles let you pick Light, Standard or Super Clean, and Game Mode cleans once, then pauses auto-clean while a game is fullscreen.\r\n" +
                 "A live RAM gauge and 60-second graph, top memory hogs, clean history, minimize to tray, and automatic updates from GitHub Releases.";

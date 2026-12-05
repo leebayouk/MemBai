@@ -4,13 +4,13 @@
 
 **An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.15-22c55e?style=for-the-badge)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-v1.5.16-22c55e?style=for-the-badge)](../../releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
 [![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
-[![Size](https://img.shields.io/badge/Size-%7E130%20KB-10b981?style=for-the-badge)](#-download--install)
+[![Size](https://img.shields.io/badge/Size-%7E140%20KB-10b981?style=for-the-badge)](#-download--install)
 
-[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1515) • [💚 About RamBai](#about-rambai)
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1516) • [💚 About RamBai](#about-rambai)
 
 </div>
 
@@ -20,7 +20,7 @@ RamBai shows your memory live, then cleans it up like MemReduct — but with a m
 
 > 🎉 **Formerly MemBai** — same app, new name. If you used MemBai before, this is the same cleaner with a new name and a green R logo. Your settings carry over automatically, nothing to set up again.
 
-> ✨ **New in v1.5.15:** 🚀 Super Clean is faster — up to 8 trim workers, the file-cache clear runs at the same time as the trims, and the second pass is skipped when the first pass freed almost nothing. Plus every clean now shows how long it took: "Freed 1.77 GB in 2.3s".
+> ✨ **New in v1.5.16:** ⚠️ Super Clean now warns you first — before a manual Super Clean starts, a small warning says your PC may freeze or stutter for a few seconds, so save your work first. Press "Clean anyway" to go ahead, or "Cancel" to stop. Tick "Don't show this again" and it never pops up again. Also fixed: the size now reads "about 140 KB" (it said 130 KB).
 
 ---
 
@@ -28,7 +28,7 @@ RamBai shows your memory live, then cleans it up like MemReduct — but with a m
 
 Most RAM cleaners are either ugly grey windows from 2005, or bloated apps that eat the very RAM they claim to free. RamBai is neither:
 
-* **🪶 Tiny:** one RamBai.exe, about 130 KB. No installer, no bloat, no ads — just run it.
+* **🪶 Tiny:** one RamBai.exe, about 140 KB. No installer, no bloat, no ads — just run it.
 * **⚡ Fast:** Super Clean trims working sets 4 at a time and reads the process list once, so the full clean finishes quicker — and the freed amount it shows is **measured**, never guessed.
 * **🎮 Made for gaming:** Game Mode cleans once before you play, then pauses auto-clean while your game is fullscreen so it never stutters your game.
 * **🔄 Keeps itself fresh:** it checks for updates 5 seconds after startup and every 30 minutes after that, and one click updates it — with a What's New so you always know what changed.
@@ -58,13 +58,14 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 📈 **Live 60-second graph** — your RAM usage over the last minute, updating every second.
 - 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard. (Look, no kill button — we just show you who's eating your RAM! 👀)
 - 🧹 **Clean button** — frees RAM and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
+- ⚠️ **Super Clean warning** — before a manual Super Clean starts, a small warning says your PC may freeze or stutter for a few seconds, so save your work first. "Clean anyway" goes ahead, "Cancel" stops it, and "Don't show this again" silences it for good. Light and Standard never show it, and auto-clean and Game Mode never show it either.
 - 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set — any whole % from 50 to 95, typed or picked in the little box in the bottom bar — or when free RAM drops below 2 GB. Set it and forget it!
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
 - 🔔 **Minimise to tray** — left-click the tray icon to show or hide the window, right-click it for Show RamBai / Game Mode / About RamBai / Check for updates automatically / Exit.
 - 👆 **About RamBai** — click the green R logo in the top-left corner (or the version number, or About RamBai in the tray menu) to see who made RamBai and how it was built! 💚
 - 🔄 **Automatic updates** — RamBai checks for new versions by itself: 5 seconds after it starts, then every 30 minutes, even while it sits in the tray — and can update itself. Opening the window or the tray menu also checks at once when the last check is over 30 minutes old. A failed check really retries in 15 minutes, and every check is logged. When an update is found while the window is hidden, the tray tooltip says an update is waiting and a balloon comes back every hour while it waits, and opening the window offers the update at once. When an update is found while the window is open, it shows a What's New prompt. When there is no update it stays silent. After an update the new version always opens its window and shows a What's New window with what changed. Click **Check for updates** in the header any time to check right now. ✨
 - 🌙 **Dark, square design** — the title bar is the same dark colour as the rest of the app. Clean and modern, no clutter.
-- 🪶 **Tiny and fast** — one small RamBai.exe, about 130 KB. No installer, no bloat, no ads.
+- 🪶 **Tiny and fast** — one small RamBai.exe, about 140 KB. No installer, no bloat, no ads.
 
 ---
 
@@ -116,6 +117,12 @@ Download **RamBai.exe** — that is the whole app. No installer, just run it! It
 - Click the **green R logo** 🟢 in the top-left corner (or the **version number**) to open **About RamBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.16
+
+- ⚠️ **Super Clean now warns you first!** — before a manual Super Clean starts, a small warning says it is aggressive and your PC may freeze or stutter for a few seconds, so save your work first. Press "Clean anyway" to go ahead, or "Cancel" to stop — cancelling cleans nothing and starts no cool-down. Tick "Don't show this again" and it never pops up again (delete the SuperCleanWarningDismissed value in the Registry to bring it back). Light and Standard never show the warning, and auto-clean and Game Mode's clean-on-turn-on never show it either.
+- 📝 **Size fixed!** — the About box and the README now say "about 140 KB" (they said 130 KB, but the exe grew a little with the new icon and features).
+- 💚 Everything else from v1.5.15 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.15
 
