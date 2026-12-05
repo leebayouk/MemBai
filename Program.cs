@@ -5,33 +5,33 @@ using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace MemBai
+namespace RamBai
 {
-    // MemBai v1.5.13 (WinForms) — a memory cleaner like MemReduct, with
+    // RamBai v1.5.14 (WinForms) — a memory cleaner like MemReduct, with
     // the same dashboard as the WinUI version: a big RAM gauge, Used /
     // Free / Standby / Cached cards, a live 60-second graph, and a
     // Super Clean button. Settings live in Registry
-    // HKCU\Software\MemBai; the log lives in
-    // %LocalAppData%\MemBai\startup.log (one line at start, one line
+    // HKCU\Software\RamBai; the log lives in
+    // %LocalAppData%\RamBai\startup.log (one line at start, one line
     // per clean, plus errors — so a failure to open leaves a
     // readable log instead of dying silently).
     static class Program
     {
         // ONE place for the version: the header label, the update
         // check and the What's New window all read it from here.
-        public const string AppVersion = "1.5.13";
-        public const string AppVersionDisplay = "v1.5.13";
+        public const string AppVersion = "1.5.14";
+        public const string AppVersionDisplay = "v1.5.14";
 
         // Built-in changelog for this version, shown when the
         // What's New window has no release notes to show (offline,
         // or viewing the current version). The GitHub Release body
-        // for v1.5.13 says the same thing in the same words.
+        // for v1.5.14 says the same thing in the same words.
         public const string CurrentChangelog =
-            "\U0001F916 Auto-clean is yours now — the old 70% / 80% / 90% dropdown is gone. Type or pick any whole % from 50 to 95 in the little box in the bottom bar (75%? 85? your call). It cleans when RAM is over your number, or when free RAM is below 2 GB, same as before. Old installs keep their 70 / 80 / 90 as the starting value, new installs start at 80%.\n" +
-            "Everything else from v1.5.12 is still here: About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
-        // The green M icon, loaded from the embedded resource
-        // (MemBai.ico). The window and the tray icon use this, so
-        // they show the real MemBai icon.
+            "\U0001F389 New name — MemBai is now RamBai! Same app, same green style, just a new name and a new green R logo. The exe is now called RamBai.exe, and your settings carry over automatically — nothing to set up again.\n" +
+            "Everything else from v1.5.13 is still here: About RamBai (click the R logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.";
+        // The green R icon, loaded from the embedded resource
+        // (RamBai.ico). The window and the tray icon use this, so
+        // they show the real RamBai icon.
         // v1.5.3: true when this process was started by
         // update.bat after swapping the exe in.
         public static bool StartAfterUpdate = false;
@@ -42,7 +42,7 @@ namespace MemBai
         {
             try
             {
-                using (var s = typeof(Program).Assembly.GetManifestResourceStream("MemBai.ico"))
+                using (var s = typeof(Program).Assembly.GetManifestResourceStream("RamBai.ico"))
                 {
                     if (s != null) return new Icon(s);
                 }
@@ -56,9 +56,9 @@ namespace MemBai
         {
             try { Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory); } catch { }
 
-            // Single instance: if MemBai is already running, do not
+            // Single instance: if RamBai is already running, do not
             // open a second copy. AUDIT FIX (v1.2): v1.1 just quit
-            // silently, so double-clicking the exe while MemBai was
+            // silently, so double-clicking the exe while RamBai was
             // minimised to the tray looked like nothing happened.
             // Now the second copy signals the first one through a
             // named event, and the first one brings its window
@@ -69,12 +69,12 @@ namespace MemBai
             try
             {
                 bool eventNew;
-                showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "MemBai-WinForms-ShowEvent", out eventNew);
+                showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "RamBai-WinForms-ShowEvent", out eventNew);
             }
             catch { }
             try
             {
-                mutex = new Mutex(true, "MemBai-WinForms-SingleInstance", out createdNew);
+                mutex = new Mutex(true, "RamBai-WinForms-SingleInstance", out createdNew);
                 if (!createdNew)
                 {
                     try { if (showEvent != null) showEvent.Set(); } catch { }
@@ -114,7 +114,7 @@ namespace MemBai
             // because the old code swallowed the reason.
             try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls; } catch { }
 
-            LogStartup("MemBai (WinForms) started. Admin=" + MemoryCleaner.IsAdmin + " TrayStart=" + startInTray);
+            LogStartup("RamBai (WinForms) started. Admin=" + MemoryCleaner.IsAdmin + " TrayStart=" + startInTray);
             // v1.5.5: prove the post-update flag arrived — if
             // this line is missing after an update, update.bat
             // did not pass --updated (check update.log).
@@ -142,7 +142,7 @@ namespace MemBai
                 return;
             }
 
-            // Watcher thread: when a second copy of MemBai is
+            // Watcher thread: when a second copy of RamBai is
             // started, it signals the named event above — bring
             // this window forward. Background thread, so it never
             // keeps the process alive on its own.
@@ -175,13 +175,13 @@ namespace MemBai
             try { if (mutex != null) mutex.Dispose(); } catch { }
         }
 
-        // Append one line to the log in %LocalAppData%\MemBai.
+        // Append one line to the log in %LocalAppData%\RamBai.
         public static void LogStartup(string line)
         {
             try
             {
                 string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MemBai");
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RamBai");
                 try { Directory.CreateDirectory(dir); } catch { }
                 string path = Path.Combine(dir, "startup.log");
                 File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + "\r\n");

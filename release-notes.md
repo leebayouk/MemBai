@@ -1,15 +1,19 @@
-## 👋 What's New in MemBai v1.5.13
+## 👋 What's New in RamBai v1.5.14
 
-Hi! MemBai v1.5.13 is here — one small thing, your way: pick your own auto-clean %. 💚
+Hi! RamBai v1.5.14 is here — and yes, the name changed: MemBai is now RamBai! 🎉
 
-### 🤖 Auto-clean is yours now!
-The old 70% / 80% / 90% dropdown is gone. In the bottom bar, next to "Auto-clean when over", there is now a little box where you can type or pick any whole % from 50 to 95 — 75%? 85%? Your call. It cleans when RAM goes over your number, or when free RAM drops below 2 GB, same as before. If you type a number outside 50–95 it just snaps to the nearest good one, and it never crashes.
+### 🎉 Same app, new name!
+The window, the About box, the tray menu and the tray tooltip all say RamBai now. The exe is now called **RamBai.exe** — update once and the name changes by itself. The repo moved too: leebayouk/RamBai (the old MemBai link still works, GitHub redirects it).
 
-If you are coming from an older version, your old 70 / 80 / 90 is kept as the starting value. A fresh install starts at 80%.
+### 🟢 New green R logo
+The green M is now a green R — same green, same chunky rounded style, in every size. Click the R logo in the top-left corner to open About RamBai, same as before.
+
+### 💾 Your settings carry over
+Auto-clean %, Clean Profiles, Game Mode, clean history and Start with Windows all move over from your old MemBai settings by themselves on first run. Nothing to set up again.
 
 ### 💚 Everything else is still here
-About MemBai (click the M logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+About RamBai (click the R logo — leebayouk & STVET), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
-**Download MemBai.exe below** — just run it, nothing to install. Admin rights are needed for the full Super Clean (standby purge).
+**Download RamBai.exe below** — just run it, nothing to install. Admin rights are needed for the full Super Clean (standby purge).
 
-**Please check the About box says v1.5.13** — that proves this build actually reached your PC.
+**Please check the About box says v1.5.14** — that proves this build actually reached your PC.

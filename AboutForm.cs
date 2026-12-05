@@ -4,10 +4,10 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace MemBai
+namespace RamBai
 {
-    // "About MemBai" window (v1.5.1): opened by clicking the green
-    // M logo in the header, the version label, or "About MemBai"
+    // "About RamBai" window (v1.5.1): opened by clicking the green
+    // R logo in the header, the version label, or "About RamBai"
     // in the tray menu. Dark, square corners like the rest of the
     // app — no white Windows title bar, the same 44px dark header
     // with a square close button. Shows who made the app
@@ -25,7 +25,7 @@ namespace MemBai
 
         public AboutForm()
         {
-            Text = "About MemBai";
+            Text = "About RamBai";
             BackColor = Ui.Bg;
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 9);
@@ -47,7 +47,7 @@ namespace MemBai
             header.MouseDown += Header_MouseDown;
 
             var lblTitle = new Label();
-            lblTitle.Text = "About MemBai";
+            lblTitle.Text = "About RamBai";
             lblTitle.Font = new Font("Segoe UI", 12, FontStyle.Bold);
             lblTitle.ForeColor = Ui.Text;
             lblTitle.AutoSize = true;
@@ -69,13 +69,13 @@ namespace MemBai
             btnX.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
             header.Controls.Add(btnX);
 
-            // ---- Big green M logo, centred ----
+            // ---- Big green R logo, centred ----
             var logoBox = new SquarePanel();
             logoBox.BackColor = Ui.Accent;
             logoBox.Bounds = new Rectangle(212, 60, 56, 56);
             Controls.Add(logoBox);
             var logoLetter = new Label();
-            logoLetter.Text = "M";
+            logoLetter.Text = "R";
             logoLetter.Font = new Font("Segoe UI", 28, FontStyle.Bold);
             logoLetter.ForeColor = Ui.AccentText;
             logoLetter.BackColor = Color.Transparent;
@@ -85,7 +85,7 @@ namespace MemBai
             logoBox.Controls.Add(logoLetter);
 
             // ---- Name, version, tagline — all centred ----
-            AddCentredLabel("MemBai", new Font("Segoe UI", 20, FontStyle.Bold), Ui.Text, 124, 32);
+            AddCentredLabel("RamBai", new Font("Segoe UI", 20, FontStyle.Bold), Ui.Text, 124, 32);
             AddCentredLabel(Program.AppVersionDisplay, new Font("Segoe UI", 10), Ui.Muted, 156, 18);
             AddCentredLabel("Free Your RAM in One Click!", new Font("Segoe UI", 10), Ui.Accent, 176, 18);
 
@@ -126,7 +126,7 @@ namespace MemBai
 
             // ---- Project link ----
             var lnkRepo = new LinkLabel();
-            lnkRepo.Text = "github.com/leebayouk/MemBai";
+            lnkRepo.Text = "github.com/leebayouk/RamBai";
             lnkRepo.Font = new Font("Segoe UI", 10);
             lnkRepo.LinkColor = Ui.Accent;
             lnkRepo.ActiveLinkColor = Ui.AccentDark;
@@ -136,11 +136,11 @@ namespace MemBai
             lnkRepo.Location = new Point((480 - lnkRepo.PreferredWidth) / 2, 472);
             lnkRepo.LinkClicked += (s, e) =>
             {
-                try { Process.Start("https://github.com/leebayouk/MemBai"); } catch { }
+                try { Process.Start("https://github.com/leebayouk/RamBai"); } catch { }
             };
             Controls.Add(lnkRepo);
 
-            AddCentredLabel("Thank you for using MemBai!", new Font("Segoe UI", 10), Ui.Muted, 498, 18);
+            AddCentredLabel("Thank you for using RamBai!", new Font("Segoe UI", 10), Ui.Muted, 498, 18);
 
             // ---- Close button, centred at the bottom ----
             var btnClose = new Button();

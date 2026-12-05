@@ -6,7 +6,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MemBai
+namespace RamBai
 {
     // The memory engine: reads real RAM numbers and frees memory,
     // the same job MemReduct does. Every native call is guarded, so

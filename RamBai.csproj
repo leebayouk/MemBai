@@ -6,9 +6,9 @@
          Small .exe, like the old GamesBai WinForms launcher. -->
     <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <RootNamespace>MemBai</RootNamespace>
-    <AssemblyName>MemBai</AssemblyName>
-    <Version>1.5.13</Version>
+    <RootNamespace>RamBai</RootNamespace>
+    <AssemblyName>RamBai</AssemblyName>
+    <Version>1.5.14</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <Nullable>disable</Nullable>
@@ -20,16 +20,16 @@
          .NET icon in Explorer). Both are set to the same file, and
          the cloud build verifies the icon is really embedded (see
          check-icon.py, run in .github/workflows/build.yml). -->
-    <ApplicationIcon>Assets\MemBai.ico</ApplicationIcon>
-    <Win32Icon>Assets\MemBai.ico</Win32Icon>
+    <ApplicationIcon>Assets\RamBai.ico</ApplicationIcon>
+    <Win32Icon>Assets\RamBai.ico</Win32Icon>
   </PropertyGroup>
-  <!-- The green M icon, embedded as a managed resource too, so the
-       window and tray icons are the real MemBai icon even if the
+  <!-- The green R icon, embedded as a managed resource too, so the
+       window and tray icons are the real RamBai icon even if the
        Win32 icon embedding does not take effect on the build
        machine. Loaded at runtime in Program.AppIcon. -->
   <ItemGroup>
-    <Content Remove="Assets\MemBai.ico" />
-    <EmbeddedResource Include="Assets\MemBai.ico" LogicalName="MemBai.ico" />
+    <Content Remove="Assets\RamBai.ico" />
+    <EmbeddedResource Include="Assets\RamBai.ico" LogicalName="RamBai.ico" />
   </ItemGroup>
   <ItemGroup>
     <!-- Reference assemblies for .NET Framework 4.8, so the SDK-style

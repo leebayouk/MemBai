@@ -5,9 +5,9 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace MemBai
+namespace RamBai
 {
-    // Owner-drawn controls for the MemBai dashboard. v1.2: SQUARE
+    // Owner-drawn controls for the RamBai dashboard. v1.2: SQUARE
     // corners everywhere (same as v1.1). Every card is a plain square
     // panel with a 1px border. The gauge RING stays circular (that
     // is a circle, not a corner). Every panel that repaints often
@@ -15,8 +15,8 @@ namespace MemBai
     // GamesBai WinForms launcher. There is no Mica in WinForms,
     // so the cards are dark solid colours.
 
-    // Colours for the MemBai dashboard. v1.5.0: the 5 colour
-    // themes were removed — MemBai is green only now, simpler
+    // Colours for the RamBai dashboard. v1.5.0: the 5 colour
+    // themes were removed — RamBai is green only now, simpler
     // and lighter. Accent is always the green #22C55E.
     // The gauge ring and tray icon keep their green / orange /
     // red status colours (ForPercent) — those warn about high
@@ -508,7 +508,7 @@ namespace MemBai
     // as a coloured square with a bold white M, so the tray icon
     // can change colour with RAM usage (green <75%, orange
     // 75-85%, red >85% — the same thresholds as the gauge).
-    // The window/taskbar icon stays the normal green M; only the
+    // The window/taskbar icon stays the normal green R; only the
     // TRAY icon changes colour. Create() returns a fresh Icon
     // each time — the caller must Dispose the old one first, or
     // icon handles leak.
@@ -544,7 +544,7 @@ namespace MemBai
                     {
                         centre.Alignment = StringAlignment.Center;
                         centre.LineAlignment = StringAlignment.Center;
-                        g.DrawString("M", f, br, new RectangleF(0, 0, 32, 32), centre);
+                        g.DrawString("R", f, br, new RectangleF(0, 0, 32, 32), centre);
                     }
                 }
                 cachedBitmaps[idx] = bmp;

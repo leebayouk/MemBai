@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the built MemBai.exe really has the green M icon embedded.
+"""Check that the built RamBai.exe really has the green R icon embedded.
 
 The v1.0/v1.1 builds set <Win32Icon> in the project file, but the
 exe still showed the default .NET icon in Explorer — the icon was
@@ -7,7 +7,7 @@ never actually embedded. This script reads the exe's PE resources
 (RT_GROUP_ICON) and fails the build unless the icon group holds
 exactly the 7 sizes the .ico was built with (16, 24, 32, 48, 64,
 128, 256). Run in the cloud build after `dotnet build`; also usable
-locally:  python check-icon.py path/to/MemBai.exe
+locally:  python check-icon.py path/to/RamBai.exe
 """
 import sys
 

@@ -1,16 +1,16 @@
-name: Release MemBai
+name: Release RamBai
 
-# Creates a GitHub Release with the MemBai.exe asset whenever a
+# Creates a GitHub Release with the RamBai.exe asset whenever a
 # version tag (v1.2, v1.3, ...) is pushed, or when run by hand from
 # the Actions tab (it asks for the tag). The in-app updater checks
-# https://api.github.com/repos/leebayouk/MemBai/releases/latest for
-# this release, so the asset MUST be named MemBai.exe and the notes
+# https://api.github.com/repos/leebayouk/RamBai/releases/latest for
+# this release, so the asset MUST be named RamBai.exe and the notes
 # MUST come from release-notes.md (that text is what the app shows
 # in its What's New window).
 #
 # To release a new version:
 #   1. Bump Program.AppVersion / AppVersionDisplay in Program.cs
-#      and <Version> in MemBai.csproj.
+#      and <Version> in RamBai.csproj.
 #   2. Update release-notes.md and CHANGELOG.md with what changed.
 #   3. Commit, push to main, then push the tag:  git tag v1.3
 #      (or create the tag through the GitHub API).
@@ -41,13 +41,13 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Build the WinForms exe
-        run: dotnet build MemBai.csproj -c Release
+        run: dotnet build RamBai.csproj -c Release
 
-      - name: Check the exe has the MemBai icon (all sizes)
+      - name: Check the exe has the RamBai icon (all sizes)
         shell: pwsh
         run: |
           pip install pefile
-          python check-icon.py bin\Release\net48\MemBai.exe
+          python check-icon.py bin\Release\net48\RamBai.exe
 
       - name: Create the release with the exe
         shell: bash
@@ -58,6 +58,6 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then TAG="${{ github.event.inputs.tag }}"; fi
           echo "Releasing $TAG"
           gh release delete "$TAG" -y || true
-          gh release create "$TAG" "bin/Release/net48/MemBai.exe" \
-            --title "MemBai $TAG (WinForms)" \
+          gh release create "$TAG" "bin/Release/net48/RamBai.exe" \
+            --title "RamBai $TAG (WinForms)" \
             --notes-file release-notes.md

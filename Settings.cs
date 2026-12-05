@@ -3,15 +3,55 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 
-namespace MemBai
+namespace RamBai
 {
-    // Settings live in the Registry, HKCU\Software\MemBai — the
+    // Settings live in the Registry, HKCU\Software\RamBai — the
     // same pattern as the GamesBai WinForms launcher (no data
     // folder). "Start with Windows" is a Registry Run key so
     // Windows starts the app at login.
     public static class Settings
     {
-        private const string KeyPath = @"Software\MemBai";
+        private const string KeyPath = @"Software\RamBai";
+
+        // v1.5.14: the app used to be called MemBai, so old
+        // installs keep their settings under HKCU\Software\MemBai.
+        // On first run, copy them to the new RamBai key so nothing
+        // is lost (auto-clean %, profiles, Game Mode, history...).
+        // This is the ONE place that still reads "MemBai" on
+        // purpose — the old key is only ever read, never written.
+        private const string OldKeyPath = @"Software\MemBai";
+
+        static Settings()
+        {
+            try { MigrateFromMemBai(); } catch { }
+        }
+
+        private static void MigrateFromMemBai()
+        {
+            try
+            {
+                using (RegistryKey oldKey = Registry.CurrentUser.OpenSubKey(OldKeyPath, false))
+                {
+                    if (oldKey == null) return;
+                    string[] names = oldKey.GetValueNames();
+                    if (names == null || names.Length == 0) return;
+                    using (RegistryKey newKey = Registry.CurrentUser.OpenSubKey(KeyPath, false))
+                    {
+                        if (newKey != null && newKey.GetValueNames().Length > 0) return;
+                    }
+                    using (RegistryKey newKey = Registry.CurrentUser.CreateSubKey(KeyPath))
+                    {
+                        if (newKey == null) return;
+                        foreach (string name in names)
+                        {
+                            try { newKey.SetValue(name, oldKey.GetValue(name), oldKey.GetValueKind(name)); } catch { }
+                        }
+                    }
+                    Program.LogStartup("Migrated settings from MemBai to RamBai (" + names.Length + " values).");
+                }
+            }
+            catch (Exception ex) { Program.LogStartup("Settings migration failed: " + ex.Message); }
+        }
 
         private static object Get(string name, object fallback)
         {
@@ -306,6 +346,9 @@ namespace MemBai
         // If the exe was renamed or moved, the Run key still points
         // at the old path and Windows starts nothing (or the wrong
         // file) at login. Repair it on startup when it is stale.
+        // v1.5.14: the old "MemBai" Run value (from before the
+        // rename) is moved to "RamBai" too, so Start with Windows
+        // keeps working — the old value is deleted after the move.
         public static void RepairStartupPath()
         {
             try
@@ -313,12 +356,23 @@ namespace MemBai
                 using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 {
                     if (key == null) return;
-                    object v = key.GetValue("MemBai");
-                    if (v == null) return;
                     string exe = Process.GetCurrentProcess().MainModule.FileName;
                     string want = "\"" + exe + "\" --tray";
+                    object v = key.GetValue("RamBai");
+                    if (v == null)
+                    {
+                        object old = key.GetValue("MemBai");
+                        if (old != null)
+                        {
+                            key.SetValue("RamBai", want);
+                            key.DeleteValue("MemBai", false);
+                            Program.LogStartup("Moved Start with Windows from MemBai to RamBai.");
+                            return;
+                        }
+                        return;
+                    }
                     if (!string.Equals(Convert.ToString(v), want, StringComparison.OrdinalIgnoreCase))
-                        key.SetValue("MemBai", want);
+                        key.SetValue("RamBai", want);
                 }
             }
             catch (Exception ex) { Program.LogStartup("RepairStartupPath failed: " + ex.Message); }
@@ -333,7 +387,11 @@ namespace MemBai
                     using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey, false))
                     {
                         if (key == null) return false;
-                        return key.GetValue("MemBai") != null;
+                        // v1.5.14: also accept the old "MemBai" Run
+                        // value (from before the rename) — RepairStartupPath
+                        // moves it to "RamBai" at startup, but the
+                        // checkbox is read before that runs.
+                        return key.GetValue("RamBai") != null || key.GetValue("MemBai") != null;
                     }
                 }
                 catch { return false; }
@@ -348,10 +406,12 @@ namespace MemBai
                         if (value)
                         {
                             string exe = Process.GetCurrentProcess().MainModule.FileName;
-                            key.SetValue("MemBai", "\"" + exe + "\" --tray");
+                            key.SetValue("RamBai", "\"" + exe + "\" --tray");
+                            key.DeleteValue("MemBai", false);
                         }
                         else
                         {
+                            key.DeleteValue("RamBai", false);
                             key.DeleteValue("MemBai", false);
                         }
                     }

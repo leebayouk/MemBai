@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
-namespace MemBai
+namespace RamBai
 {
     // "What's New" window (v1.2): dark, square corners like the rest
     // of the app — no white Windows title bar, the same 44px dark
@@ -13,7 +13,7 @@ namespace MemBai
     //
     // Two modes:
     //   - View mode: title "What's New in v1.2", one "Close" button.
-    //   - Update-prompt mode: title "MemBai v1.3 is available",
+    //   - Update-prompt mode: title "RamBai v1.3 is available",
     //     buttons "Update now" and "Later".
     public class WhatsNewForm : Form
     {

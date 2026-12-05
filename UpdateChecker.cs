@@ -4,19 +4,19 @@ using System.IO;
 using System.Net;
 using System.Text;
 
-namespace MemBai
+namespace RamBai
 {
     // Automatic updates + What's New (v1.2).
     //
     // How it works:
-    //   - The app checks https://api.github.com/repos/leebayouk/MemBai/releases/latest
+    //   - The app checks https://api.github.com/repos/leebayouk/RamBai/releases/latest
     //     for the newest release tag (e.g. v1.3), its body (the changelog)
-    //     and the MemBai.exe asset download link.
+    //     and the RamBai.exe asset download link.
     //   - If the tag is newer than this app's version (Program.AppVersion),
     //     it shows the What's New window with the release notes and
     //     "Update now / Later".
     //   - "Update now" downloads the new exe to %TEMP%, writes a tiny
-    //     updater .bat, starts it and closes. The .bat waits for MemBai
+    //     updater .bat, starts it and closes. The .bat waits for RamBai
     //     to exit, swaps the exe files and starts the new version.
     //     An exe cannot replace itself while it is running, so the
     //     helper is required.
@@ -28,8 +28,8 @@ namespace MemBai
     //     crashes the app and never pops up when it fails.
     public static class UpdateChecker
     {
-        public const string ReleasesApiUrl = "https://api.github.com/repos/leebayouk/MemBai/releases/latest";
-        public const string AssetName = "MemBai.exe";
+        public const string ReleasesApiUrl = "https://api.github.com/repos/leebayouk/RamBai/releases/latest";
+        public const string AssetName = "RamBai.exe";
 
         // v1.5.5: the REAL reason the last check failed ("no
         // internet", "HTTP 403: ...", ...). GetLatestRelease used
@@ -104,7 +104,7 @@ namespace MemBai
                 EnsureTls12();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(ReleasesApiUrl);
                 req.Method = "GET";
-                req.UserAgent = "MemBai";
+                req.UserAgent = "RamBai";
                 req.Accept = "application/vnd.github+json";
                 req.Timeout = 10000;
                 using (HttpWebResponse res = (HttpWebResponse)req.GetResponse())
@@ -143,7 +143,7 @@ namespace MemBai
 
         // Parses only the fields we need out of the release JSON:
         // tag_name, body, and the browser_download_url of the asset
-        // named MemBai.exe. No JSON library needed.
+        // named RamBai.exe. No JSON library needed.
         internal static ReleaseInfo ParseReleaseJson(string json)
         {
             try
@@ -230,13 +230,13 @@ namespace MemBai
             try
             {
                 if (rel == null || string.IsNullOrEmpty(rel.DownloadUrl)) return null;
-                string dir = Path.Combine(Path.GetTempPath(), "MemBai-update");
+                string dir = Path.Combine(Path.GetTempPath(), "RamBai-update");
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, AssetName);
                 EnsureTls12();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(rel.DownloadUrl);
                 req.Method = "GET";
-                req.UserAgent = "MemBai";
+                req.UserAgent = "RamBai";
                 req.Timeout = 30000;
                 req.ReadWriteTimeout = 60000;
                 using (HttpWebResponse res = (HttpWebResponse)req.GetResponse())
@@ -266,7 +266,7 @@ namespace MemBai
         }
 
         // Writes the tiny updater .bat and starts it. The .bat waits
-        // until MemBai has exited, swaps the new exe in place of the
+        // until RamBai has exited, swaps the new exe in place of the
         // old one, starts the new version, then deletes itself.
         // Returns false when the helper could not be written.
         public static bool StartUpdater(string downloadedExe)
@@ -279,7 +279,7 @@ namespace MemBai
                 string bat = Path.Combine(dir, "update.bat");
                 StringBuilder sb = new StringBuilder();
                 sb.AppendLine("@echo off");
-                sb.AppendLine("set \"LOG=%TEMP%\\MemBai-update\\update.log\"");
+                sb.AppendLine("set \"LOG=%TEMP%\\RamBai-update\\update.log\"");
                 sb.AppendLine("echo [%DATE% %TIME%] updater started >> \"%LOG%\"");
                 sb.AppendLine("set \"NEWFILE=" + downloadedExe + "\"");
                 sb.AppendLine("set \"TARGET=" + currentExe + "\"");

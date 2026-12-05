@@ -8,9 +8,9 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace MemBai
+namespace RamBai
 {
-    // MemBai v1.5.0 (WinForms) — the main window. Dark, same
+    // RamBai v1.5.0 (WinForms) — the main window. Dark, same
     // dashboard as the WinUI version: big RAM gauge on the left,
     // Used / Free / Standby / Cached cards, a live 60-second
     // graph, top memory hogs and a Super Clean button.
@@ -26,7 +26,7 @@ namespace MemBai
     //   - TRAY ICON COLOUR: the tray icon changes with RAM
     //     usage — green <75%, orange 75-85%, red >85%, the same
     //     thresholds as the gauge. The window/taskbar icon stays
-    //     the green M; only the tray icon changes colour.
+    //     the green R; only the tray icon changes colour.
     //   - SMALLER WINDOW: the default size is now 800x600
     //     (minimum 780x580) instead of 880x680. The tiny
     //     always-on-top gaming window from v1.3 is REMOVED —
@@ -61,7 +61,7 @@ namespace MemBai
     //
     // v1.5.0 changes:
     //   - COLOUR THEMES REMOVED: the 5 themes from v1.2.1 are
-    //     gone — MemBai is green only now, simpler and lighter.
+    //     gone — RamBai is green only now, simpler and lighter.
     //     Old saved theme values in the Registry are ignored.
     //     The gauge ring and tray icon keep their green / orange
     //     / red status colours (those warn about high RAM).
@@ -119,7 +119,7 @@ namespace MemBai
         private int tickCount = 0;
         private bool wasMaximizedBeforeMin = false;
         private bool gameModeOn = false;
-        // True only when MemBai must REALLY quit (tray Exit,
+        // True only when RamBai must REALLY quit (tray Exit,
         // Ctrl+Q, updater, Restart as admin). Every other Close()
         // is intercepted in FormClosing and hides to the tray.
         private bool realExit = false;
@@ -321,7 +321,7 @@ namespace MemBai
         public MainForm(bool startInTray)
         {
             this.startInTray = startInTray;
-            Text = "MemBai — Memory Cleaner";
+            Text = "RamBai — Memory Cleaner";
             BackColor = Ui.Bg;
             ForeColor = Ui.Text;
             Font = new Font("Segoe UI", 9);
@@ -544,8 +544,8 @@ namespace MemBai
             catch { }
         }
 
-        // v1.5.1: click-vs-drag for the green M logo. A plain
-        // click opens About MemBai; a press that moves more than
+        // v1.5.1: click-vs-drag for the green R logo. A plain
+        // click opens About RamBai; a press that moves more than
         // a few pixels drags the window instead, like the rest
         // of the header. The logo's own MouseDown starts the
         // tracking (not Surface_MouseDown, which would start the
@@ -680,16 +680,16 @@ namespace MemBai
             logoBox.Size = new Size(36, 36);
             logoBox.Cursor = Cursors.Hand;
             header.Controls.Add(logoBox);
-            // v1.5.1: the green M logo opens About MemBai. The
+            // v1.5.1: the green R logo opens About RamBai. The
             // header is also the drag area, so the logo tracks the
             // press: move more than a few pixels and it is a drag
             // (the window moves); do not move and it is a click.
             logoBox.MouseDown += Logo_MouseDown;
             logoBox.MouseMove += Logo_MouseMove;
             logoBox.MouseUp += Logo_MouseUp;
-            if (tip != null) tip.SetToolTip(logoBox, "About MemBai — click to see who made it");
+            if (tip != null) tip.SetToolTip(logoBox, "About RamBai — click to see who made it");
             var logoLetter = new Label();
-            logoLetter.Text = "M";
+            logoLetter.Text = "R";
             logoLetter.Font = new Font("Segoe UI", 18, FontStyle.Bold);
             logoLetter.ForeColor = Ui.AccentText;
             logoLetter.BackColor = Color.Transparent;
@@ -701,10 +701,10 @@ namespace MemBai
             logoLetter.MouseDown += Logo_MouseDown;
             logoLetter.MouseMove += Logo_MouseMove;
             logoLetter.MouseUp += Logo_MouseUp;
-            if (tip != null) tip.SetToolTip(logoLetter, "About MemBai — click to see who made it");
+            if (tip != null) tip.SetToolTip(logoLetter, "About RamBai — click to see who made it");
 
             var lblTitle = new Label();
-            lblTitle.Text = "MemBai";
+            lblTitle.Text = "RamBai";
             lblTitle.Font = new Font("Segoe UI", 15, FontStyle.Bold);
             lblTitle.ForeColor = Ui.Text;
             lblTitle.AutoSize = true;
@@ -741,7 +741,7 @@ namespace MemBai
             lblVer.Cursor = Cursors.Hand;
             header.Controls.Add(lblVer);
             // v1.5.1: the version label opens About too.
-            if (tip != null) tip.SetToolTip(lblVer, "About MemBai — click to see who made it");
+            if (tip != null) tip.SetToolTip(lblVer, "About RamBai — click to see who made it");
             lblVer.Click += (s, e) => { try { ShowAbout(); } catch { } };
 
             // Square title buttons, far right, same dark colour.
@@ -794,7 +794,7 @@ namespace MemBai
             btnCheckUpdates.FlatAppearance.BorderSize = 1;
             btnCheckUpdates.FlatAppearance.BorderColor = Ui.Accent;
             btnCheckUpdates.Cursor = Cursors.Hand;
-            if (tip != null) tip.SetToolTip(btnCheckUpdates, "Check GitHub now for a newer MemBai version");
+            if (tip != null) tip.SetToolTip(btnCheckUpdates, "Check GitHub now for a newer RamBai version");
             btnCheckUpdates.Click += (s, e) => { try { ManualUpdateCheck(); } catch { } };
             header.Controls.Add(btnCheckUpdates);
 
@@ -1082,8 +1082,8 @@ namespace MemBai
                     }
                     else
                     {
-                        MessageBox.Show(this, "Could not restart as administrator. Right-click MemBai.exe and choose \"Run as administrator\".",
-                            "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(this, "Could not restart as administrator. Right-click RamBai.exe and choose \"Run as administrator\".",
+                            "RamBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                 }
                 catch { }
@@ -1461,7 +1461,7 @@ namespace MemBai
         // same thresholds as the gauge. Only replaced when the
         // status band changes, so the tray never flickers, and
         // the old icon is disposed first so no icon handles
-        // leak. The window/taskbar icon stays the green M.
+        // leak. The window/taskbar icon stays the green R.
         private void UpdateTrayIcon(double pct)
         {
             try
@@ -1804,7 +1804,7 @@ namespace MemBai
                 {
                     if (trayIcon != null)
                     {
-                        string tipText = "MemBai — " + pctInt + "% used";
+                        string tipText = "RamBai — " + pctInt + "% used";
                         if (!string.IsNullOrEmpty(lastFreedText)) tipText += "  •  Freed " + lastFreedText;
                         if (tipText.Length > 63) tipText = tipText.Substring(0, 63);
                         trayIcon.Text = tipText;
@@ -2107,7 +2107,7 @@ namespace MemBai
                 {
                     if (trayIcon != null)
                     {
-                        string tipText = "MemBai — " + lblLivePct.Text + " used  •  Freed " + freed;
+                        string tipText = "RamBai — " + lblLivePct.Text + " used  •  Freed " + freed;
                         if (tipText.Length > 63) tipText = tipText.Substring(0, 63);
                         trayIcon.Text = tipText;
                     }
@@ -2122,11 +2122,11 @@ namespace MemBai
                 {
                     string reason = string.IsNullOrEmpty(autoCleanReason) ? "Auto-clean" : "Auto-clean: " + autoCleanReason;
                     autoCleanReason = "";
-                    ShowBalloon("MemBai — " + reason + " (" + MemoryCleaner.ProfileDisplayName(prof) + ")", "Freed " + freed + " of memory.");
+                    ShowBalloon("RamBai — " + reason + " (" + MemoryCleaner.ProfileDisplayName(prof) + ")", "Freed " + freed + " of memory.");
                 }
                 else
                 {
-                    ShowBalloon("MemBai — " + MemoryCleaner.ProfileDisplayName(prof) + " Clean", "Freed " + freed + " of memory.");
+                    ShowBalloon("RamBai — " + MemoryCleaner.ProfileDisplayName(prof) + " Clean", "Freed " + freed + " of memory.");
                 }
             }
             finally
@@ -2160,7 +2160,7 @@ namespace MemBai
         // ROOT CAUSE of the v1.4.0 bug (the app never checked by
         // itself): the old MaybeAutoUpdateCheck
         //  (1) only ran from MainForm_Load when the window opened
-        //      VISIBLY — Start with Windows launches MemBai with
+        //      VISIBLY — Start with Windows launches RamBai with
         //      --tray, so on a normal login it never ran at all;
         //  (2) stamped LastUpdateCheck = today BEFORE the network
         //      call, so one failed check (no network yet at
@@ -2179,7 +2179,7 @@ namespace MemBai
         // on the next tick. A successful check stamps the day.
         // The prompt shows at most once per day per version.
         // Every attempt and result is logged to
-        // %LocalAppData%\\MemBai\\startup.log.
+        // %LocalAppData%\\RamBai\\startup.log.
         // v1.5.5: the CHECK and the PROMPT are now decoupled.
         // Before, a successful morning check stamped the day, so
         // a release published that afternoon was never seen until
@@ -2362,7 +2362,7 @@ namespace MemBai
                     try { SetUpdateTimerInterval(true); } catch { }
                     try { RefreshUpdateTooltip(); } catch { }
                     if (manual)
-                        MessageBox.Show(this, "Could not check for updates (" + lastUpdateCheckError + "). Check your internet and try again.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(this, "Could not check for updates (" + lastUpdateCheckError + "). Check your internet and try again.", "RamBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 // A successful check stamps the day and clears
@@ -2379,7 +2379,7 @@ namespace MemBai
                 {
                     Program.LogStartup("Update check: no update (latest " + rel.Tag + ")");
                     if (manual)
-                        MessageBox.Show(this, "You are on the latest version (" + Program.AppVersionDisplay + ").", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(this, "You are on the latest version (" + Program.AppVersionDisplay + ").", "RamBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 Program.LogStartup("Update check: found " + rel.Tag);
@@ -2425,7 +2425,7 @@ namespace MemBai
                         lastUpdateBalloonTag = rel.Tag;
                         lastUpdateBalloonUtc = DateTime.UtcNow;
                         try { RefreshUpdateTooltip(); } catch { }
-                        ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
+                        ShowBalloon("RamBai " + ver + " is available", "Click here to see what's new and update.", "update");
                     }
                     return;
                 }
@@ -2486,11 +2486,11 @@ namespace MemBai
                         lastUpdateBalloonTag = rel.Tag;
                         lastUpdateBalloonUtc = DateTime.UtcNow;
                         Program.LogStartup("Update check: found " + rel.Tag + " — window hidden, showing balloon + tray tooltip instead of popping up");
-                        ShowBalloon("MemBai " + ver + " is available", "Click here to see what's new and update.", "update");
+                        ShowBalloon("RamBai " + ver + " is available", "Click here to see what's new and update.", "update");
                         return;
                     }
                 }
-                DialogResult r = ShowWhatsNewDialog("MemBai " + ver + " is available", body, true);
+                DialogResult r = ShowWhatsNewDialog("RamBai " + ver + " is available", body, true);
                 if (r != DialogResult.OK)
                 {
                     // "Later" — do not nag about this version again today.
@@ -2499,7 +2499,7 @@ namespace MemBai
                 }
                 if (cleaning)
                 {
-                    MessageBox.Show(this, "Please wait for the clean to finish, then update.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, "Please wait for the clean to finish, then update.", "RamBai", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     pendingUpdateRel = rel;
                     return;
                 }
@@ -2527,8 +2527,8 @@ namespace MemBai
             try { ShowWhatsNewDialog("What's New in " + Program.AppVersionDisplay, Program.CurrentChangelog, false); } catch { }
         }
 
-        // v1.5.1: About MemBai — opened by clicking the green M
-        // logo, the version label, or "About MemBai" in the tray
+        // v1.5.1: About RamBai — opened by clicking the green R
+        // logo, the version label, or "About RamBai" in the tray
         // menu. Shows who made the app (leebayouk & STVET) and
         // how it was made. Modal, so it never fights the main
         // window's timers; closing it returns cleanly.
@@ -2581,7 +2581,7 @@ namespace MemBai
             if (string.IsNullOrEmpty(path))
             {
                 try { lblStatus.Text = "Update download failed — still on " + Program.AppVersionDisplay + "."; } catch { }
-                MessageBox.Show(this, "Could not download the update. Please try again later.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Could not download the update. Please try again later.", "RamBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             // v1.5.11 BUG FIX: the old code set PendingWhatsNew
@@ -2608,7 +2608,7 @@ namespace MemBai
                     Settings.ShowAfterUpdate = true;
                 }
                 catch { }
-                // Real exit: update.bat waits for MemBai.exe
+                // Real exit: update.bat waits for RamBai.exe
                 // to exit before swapping the exe in — hiding
                 // to the tray here would stall the update
                 // forever.
@@ -2618,7 +2618,7 @@ namespace MemBai
             else
             {
                 try { Settings.PendingWhatsNew = ""; Settings.PendingWhatsNewBody = ""; Settings.ShowAfterUpdate = false; } catch { }
-                MessageBox.Show(this, "Could not start the updater. The new version was downloaded to your temp folder.", "MemBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Could not start the updater. The new version was downloaded to your temp folder.", "RamBai", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -2644,7 +2644,7 @@ namespace MemBai
                 trayMenu.ForeColor = Ui.Text;
                 trayMenu.Padding = new Padding(1, 1, 1, 1);
                 trayMenu.ImageScalingSize = new Size(16, 16);
-                var showItem = new ToolStripMenuItem("Show MemBai");
+                var showItem = new ToolStripMenuItem("Show RamBai");
                 showItem.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
                 showItem.Click += (s, e) => { try { ShowFromTray(); } catch { } };
                 trayMenu.Items.Add(showItem);
@@ -2655,7 +2655,7 @@ namespace MemBai
                 gameModeMenuItem.Click += (s, e) => { try { SetGameMode(gameModeMenuItem.Checked, true); } catch { } };
                 trayMenu.Items.Add(gameModeMenuItem);
 
-                var aboutItem = new ToolStripMenuItem("About MemBai");
+                var aboutItem = new ToolStripMenuItem("About RamBai");
                 aboutItem.Click += (s, e) => { try { ShowFromTray(false); ShowAbout(); } catch { } };
                 trayMenu.Items.Add(aboutItem);
 
@@ -2671,8 +2671,8 @@ namespace MemBai
                 exitItem.Click += (s, e) => { try { realExit = true; Close(); } catch { } };
                 trayMenu.Items.Add(exitItem);
 
-                // v1.5.11: the tray menu is short now — Show MemBai,
-                // Game Mode, About MemBai, Check for updates
+                // v1.5.11: the tray menu is short now — Show RamBai,
+                // Game Mode, About RamBai, Check for updates
                 // automatically, Exit. The five removed items live
                 // on in the main window instead: Clean Now is the
                 // Super Clean button, What's New is the "What's new"
@@ -2691,7 +2691,7 @@ namespace MemBai
                 {
                     try { trayIcon.Icon = System.Drawing.SystemIcons.Application; } catch { }
                 }
-                trayIcon.Text = "MemBai — click to open";
+                trayIcon.Text = "RamBai — click to open";
                 trayIcon.ContextMenuStrip = trayMenu;
                 trayIcon.Visible = true;
                 // v1.5.2 TRAY CLICKS — hardened. The old code only
@@ -2918,7 +2918,7 @@ namespace MemBai
                 // v1.5.5: opening the window also refreshes the
                 // update check when the last one is over 30
                 // minutes old (v1.5.12: was 1 hour) — so a user
-                // who opens MemBai hears about a new version at
+                // who opens RamBai hears about a new version at
                 // once instead of waiting for the next tick.
                 try
                 {
@@ -2954,7 +2954,7 @@ namespace MemBai
 
         // Bring the window forward WITHOUT the What's New dialog
         // — for the automatic update prompt, which must be seen
-        // even when MemBai is sitting hidden in the tray.
+        // even when RamBai is sitting hidden in the tray.
         private void BringWindowForward()
         {
             try { ShowWindow("BringWindowForward"); } catch { }
@@ -2981,16 +2981,16 @@ namespace MemBai
                 if (pendingUpdateRel != null && !string.IsNullOrEmpty(pendingUpdateRel.Tag))
                 {
                     string ver = pendingUpdateRel.Tag.StartsWith("v") ? pendingUpdateRel.Tag : "v" + pendingUpdateRel.Tag;
-                    tip = "MemBai — update " + ver + " available";
+                    tip = "RamBai — update " + ver + " available";
                 }
                 else if (lastTooltipPct >= 0)
                 {
-                    tip = "MemBai — " + lastTooltipPct + "% used";
+                    tip = "RamBai — " + lastTooltipPct + "% used";
                     if (!string.IsNullOrEmpty(lastFreedText)) tip += "  •  Freed " + lastFreedText;
                 }
                 else
                 {
-                    tip = "MemBai — click to open";
+                    tip = "RamBai — click to open";
                 }
                 if (tip.Length > 63) tip = tip.Substring(0, 63);
                 trayIcon.Text = tip;
@@ -3189,7 +3189,7 @@ namespace MemBai
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             // CLOSE = HIDE TO TRAY (v1.3.0): the close button, Alt+F4
-            // and any plain Close() only hide the window — MemBai
+            // and any plain Close() only hide the window — RamBai
             // keeps running in the tray. Only a real exit (tray
             // Exit, Ctrl+Q, updater, Restart as admin) or Windows
             // shutting down / Task Manager really quits. The
