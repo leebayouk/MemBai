@@ -8,6 +8,11 @@ name: Release RamBai
 # MUST come from release-notes.md (that text is what the app shows
 # in its What's New window).
 #
+# One-time extra for v1.5.14 only: the release also uploads a second
+# copy of the same exe named MemBai.exe, so the old MemBai app (which
+# looks for an asset named MemBai.exe) can auto-update itself to
+# RamBai. After v1.5.14 the workflow goes back to RamBai.exe only.
+#
 # To release a new version:
 #   1. Bump Program.AppVersion / AppVersionDisplay in Program.cs
 #      and <Version> in RamBai.csproj.
@@ -49,6 +54,11 @@ jobs:
           pip install pefile
           python check-icon.py bin\Release\net48\RamBai.exe
 
+      - name: Copy the exe as MemBai.exe for the old updater
+        shell: pwsh
+        run: |
+          Copy-Item bin\Release\net48\RamBai.exe bin\Release\net48\MemBai.exe
+
       - name: Create the release with the exe
         shell: bash
         env:
@@ -58,6 +68,6 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then TAG="${{ github.event.inputs.tag }}"; fi
           echo "Releasing $TAG"
           gh release delete "$TAG" -y || true
-          gh release create "$TAG" "bin/Release/net48/RamBai.exe" \
+          gh release create "$TAG" "bin/Release/net48/RamBai.exe" "bin/Release/net48/MemBai.exe" \
             --title "RamBai $TAG (WinForms)" \
             --notes-file release-notes.md
