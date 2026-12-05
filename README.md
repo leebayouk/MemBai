@@ -4,13 +4,13 @@
 
 **An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.16-22c55e?style=for-the-badge)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-v1.5.17-22c55e?style=for-the-badge)](../../releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
 [![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
 [![Size](https://img.shields.io/badge/Size-%7E140%20KB-10b981?style=for-the-badge)](#-download--install)
 
-[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1516) • [💚 About RamBai](#about-rambai)
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1517) • [💚 About RamBai](#about-rambai)
 
 </div>
 
@@ -20,7 +20,7 @@ RamBai shows your memory live, then cleans it up like MemReduct — but with a m
 
 > 🎉 **Formerly MemBai** — same app, new name. If you used MemBai before, this is the same cleaner with a new name and a green R logo. Your settings carry over automatically, nothing to set up again.
 
-> ✨ **New in v1.5.16:** ⚠️ Super Clean now warns you first — before a manual Super Clean starts, a small warning says your PC may freeze or stutter for a few seconds, so save your work first. Press "Clean anyway" to go ahead, or "Cancel" to stop. Tick "Don't show this again" and it never pops up again. Also fixed: the size now reads "about 140 KB" (it said 130 KB).
+> ✨ **New in v1.5.17:** 🐛 Unchecking "Minimize to tray" now really quits the app when you close it — before, closing the window always hid RamBai in the tray no matter what the box said. With the box off, the X button and Alt+F4 quit RamBai completely; with it on, closing still hides it in the tray as before.
 
 ---
 
@@ -111,12 +111,17 @@ Download **RamBai.exe** — that is the whole app. No installer, just run it! It
 - Pick a **Clean Profile** 🧹 (Light / Standard / Super) under the gauge, then click **Clean** to free RAM now. The status line shows the progress ("Cleaning… Super — Pass 1/2 — working sets…").
 - Turn on **Game Mode** 🎮 before you play — it cleans once, then pauses auto-clean while your game is fullscreen.
 - Turn on **Auto-clean** 🤖 and pick your own limit — any whole % from 50 to 95 — to let it clean by itself.
-- **Minimize to tray** 🔔 keeps RamBai running in the tray when you minimise it. The tray icon changes colour with your RAM — green 🟢, orange 🟠, red 🔴!
+- **Minimize to tray** 🔔 keeps RamBai running in the tray when you minimise it, and when you close the window — uncheck it and closing quits RamBai for real instead. The tray icon changes colour with your RAM — green 🟢, orange 🟠, red 🔴!
 - **Start with Windows** 🚀 starts RamBai quietly in the tray at login.
-- **Esc** minimises to the tray, **Ctrl+Q** quits. Closing the window (✕) keeps RamBai in the tray — right-click the tray icon and pick Exit to quit for real. ⌨️
+- **Esc** minimises to the tray while "Minimize to tray" is on (to the taskbar while it is off), **Ctrl+Q** quits. Closing the window (✕) hides RamBai in the tray while the box is on — right-click the tray icon and pick Exit to quit for real — and quits the app completely while the box is off. ⌨️
 - Click the **green R logo** 🟢 in the top-left corner (or the **version number**) to open **About RamBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.17
+
+- 🐛 **Unchecking "Minimize to tray" now really quits the app!** — before, closing the window always hid RamBai in the tray no matter what the box said, so the checkbox did nothing for closing. Now, with the box off, the X button and Alt+F4 quit RamBai completely — no tray icon, no background timers, the process is gone. With the box on, closing still hides it in the tray as before, and tray Exit and Ctrl+Q still quit for real in both cases. Minimise and Esc are unchanged too: they go to the tray while the box is on, and to the taskbar while it is off.
+- 💚 Everything else from v1.5.16 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.16
 

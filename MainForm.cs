@@ -121,7 +121,9 @@ namespace RamBai
         private bool gameModeOn = false;
         // True only when RamBai must REALLY quit (tray Exit,
         // Ctrl+Q, updater, Restart as admin). Every other Close()
-        // is intercepted in FormClosing and hides to the tray.
+        // is intercepted in FormClosing and hides to the tray —
+        // but only while "Minimize to tray" is on (v1.5.17):
+        // with the box unchecked, a plain Close() really quits.
         private bool realExit = false;
         private bool fullscreenNow = false;
         private MemoryCleaner.CleanProfile currentProfile = MemoryCleaner.CleanProfile.Super;
@@ -3197,7 +3199,9 @@ namespace RamBai
                 else if (WindowState == FormWindowState.Normal) wasMaximizedBeforeMin = false;
 
                 // Minimize sends the window to the tray (if that is
-                // on) instead of the taskbar. Close still quits.
+                // on) instead of the taskbar. Close is handled in
+                // FormClosing: it hides to the tray only while
+                // the box is on, and really quits when it is off.
                 if (WindowState == FormWindowState.Minimized && Visible && Settings.MinimizeToTray)
                 {
                     Hide();
@@ -3260,16 +3264,28 @@ namespace RamBai
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            // CLOSE = HIDE TO TRAY (v1.3.0): the close button, Alt+F4
-            // and any plain Close() only hide the window — RamBai
-            // keeps running in the tray. Only a real exit (tray
-            // Exit, Ctrl+Q, updater, Restart as admin) or Windows
-            // shutting down / Task Manager really quits. The
-            // realExit flag is the discriminator: the code paths
-            // that call Close() for real also set it — CloseReason
-            // alone cannot tell them apart (they all arrive here
-            // as UserClosing).
-            if (!realExit && e.CloseReason != CloseReason.WindowsShutDown &&
+            // CLOSE = HIDE TO TRAY — but only while "Minimize
+            // to tray" is on (v1.5.17 fix): with the box
+            // unchecked, the close button, Alt+F4 and any plain
+            // Close() really quit the app instead. The old code
+            // hid to the tray no matter what the box said, so
+            // unchecking it did nothing — exactly what Cedric
+            // reported. Only a real exit (tray Exit, Ctrl+Q,
+            // updater, Restart as admin) or Windows shutting
+            // down / Task Manager really quits while the box
+            // is on. The realExit flag is the discriminator:
+            // the code paths that call Close() for real also
+            // set it — CloseReason alone cannot tell them
+            // apart (they all arrive here as UserClosing).
+            // Safe mid-clean: DoClean runs on a background
+            // thread and every UI touch after it is guarded,
+            // so quitting mid-clean just lets the in-flight
+            // kernel calls finish and the process exit — and
+            // StartUpdate is blocked while cleaning, so
+            // update.bat can never be waiting on a clean.
+            bool hideToTray = true;
+            try { hideToTray = Settings.MinimizeToTray; } catch { hideToTray = true; }
+            if (hideToTray && !realExit && e.CloseReason != CloseReason.WindowsShutDown &&
                 e.CloseReason != CloseReason.TaskManagerClosing &&
                 e.CloseReason != CloseReason.ApplicationExitCall)
             {

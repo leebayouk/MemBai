@@ -3,6 +3,11 @@
 All versions of RamBai, newest first. No personal names — just what
 changed, in simple English. (Before v1.5.14 the app was called MemBai.)
 
+## v1.5.17
+
+- 🐛 Unchecking "Minimize to tray" now really quits the app when you close it — before, closing the window always hid RamBai in the tray no matter what the box said, so the checkbox did nothing for closing. The minimise path and Esc already checked the box, but MainForm_FormClosing never did: it cancelled every close and hid to the tray unless the realExit flag was set (tray Exit / Ctrl+Q / updater / Restart as admin). Now FormClosing only hides to the tray while the box is on; with the box off, the X button and Alt+F4 quit RamBai completely — the timers stop, the window size is saved, the tray icon is disposed so no ghost icon stays, and the process ends. With the box on, closing still hides it in the tray as before, and tray Exit and Ctrl+Q still quit for real in both cases. Minimise and Esc are unchanged (tray while the box is on, taskbar while it is off). Quitting mid-clean is safe: the clean runs on a background thread with every UI touch guarded, so the in-flight kernel calls finish and the process exits — and the updater is blocked while a clean runs, so update.bat can never be waiting on one. The Super Clean warning's Cancel still only aborts the clean, never the app.
+- Everything else from v1.5.16 is unchanged: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.16
 
 - ⚠️ Super Clean now warns you first — before a manual Super Clean starts, a small dark warning dialog says it is aggressive and your PC may freeze or stutter for a few seconds, so save your work first. "Clean anyway" runs the clean exactly as before; "Cancel" (or Esc, or X) stops it — nothing is cleaned, no history is written, and the 60-second cool-down never starts. Tick "Don't show this again" and it never pops up again (saved in the Registry as SuperCleanWarningDismissed; there is no settings screen to turn it back on — delete that value to see it again). Light and Standard never show the warning, and auto-clean and Game Mode's clean-on-turn-on never show it either (a popup while gaming would be wrong).
