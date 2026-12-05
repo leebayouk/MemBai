@@ -4,13 +4,13 @@
 
 **An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.12-22c55e?style=for-the-badge)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-v1.5.13-22c55e?style=for-the-badge)](../../releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
 [![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
 [![Size](https://img.shields.io/badge/Size-%7E130%20KB-10b981?style=for-the-badge)](#-download--install)
 
-[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1512) • [💚 About MemBai](#about-membai)
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1513) • [💚 About MemBai](#about-membai)
 
 </div>
 
@@ -18,7 +18,7 @@
 
 MemBai shows your memory live, then cleans it up like MemReduct — but with a modern dark dashboard instead of a plain grey window. One click, and your PC breathes again. 😌
 
-> ✨ **New in v1.5.12:** ⚡ Super Clean is faster, and 🔄 updates are found faster — first check 5 seconds after startup, then every 30 minutes.
+> ✨ **New in v1.5.13:** 🤖 Pick your own auto-clean % — any whole % from 50 to 95, right in the bottom bar. No more fixed 70 / 80 / 90.
 
 ---
 
@@ -56,7 +56,7 @@ Your PC keeps a lot of RAM "on standby" — memory Windows holds onto just in ca
 - 📈 **Live 60-second graph** — your RAM usage over the last minute, updating every second.
 - 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard. (Look, no kill button — we just show you who's eating your RAM! 👀)
 - 🧹 **Clean button** — frees RAM and shows the real freed amount BIG, like "Freed 0.98 GB". 🎉
-- 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set (70%, 80% or 90%), or when free RAM drops below 2 GB. Set it and forget it!
+- 🤖 **Auto-clean** — cleans by itself when RAM goes over the limit you set — any whole % from 50 to 95, typed or picked in the little box in the bottom bar — or when free RAM drops below 2 GB. Set it and forget it!
 - 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
 - 🔔 **Minimise to tray** — left-click the tray icon to show or hide the window, right-click it for Show MemBai / Game Mode / About MemBai / Check for updates automatically / Exit.
 - 👆 **About MemBai** — click the green M logo in the top-left corner (or the version number, or About MemBai in the tray menu) to see who made MemBai and how it was built! 💚
@@ -107,13 +107,18 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 - Pick a **Clean Profile** 🧹 (Light / Standard / Super) under the gauge, then click **Clean** to free RAM now. The status line shows the progress ("Cleaning… Super — Pass 1/2 — working sets…").
 - Turn on **Game Mode** 🎮 before you play — it cleans once, then pauses auto-clean while your game is fullscreen.
-- Turn on **Auto-clean** 🤖 and pick the limit (70%, 80% or 90%) to let it clean by itself.
+- Turn on **Auto-clean** 🤖 and pick your own limit — any whole % from 50 to 95 — to let it clean by itself.
 - **Minimize to tray** 🔔 keeps MemBai running in the tray when you minimise it. The tray icon changes colour with your RAM — green 🟢, orange 🟠, red 🔴!
 - **Start with Windows** 🚀 starts MemBai quietly in the tray at login.
 - **Esc** minimises to the tray, **Ctrl+Q** quits. Closing the window (✕) keeps MemBai in the tray — right-click the tray icon and pick Exit to quit for real. ⌨️
 - Click the **green M logo** 🟢 in the top-left corner (or the **version number**) to open **About MemBai** and meet the makers!
 
 ---
+
+## 🆕 What's New in v1.5.13
+
+- 🤖 **Pick your own auto-clean %!** — the fixed 70% / 80% / 90% dropdown is gone. Type or pick any whole % from 50 to 95 in the little box in the bottom bar. It cleans when RAM goes over your number, or when free RAM drops below 2 GB, same as before. Old installs keep their 70 / 80 / 90 as the starting value; new installs start at 80%.
+- 💚 Everything else from v1.5.12 is still here: About MemBai (click the M logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
 
 ## 🆕 What's New in v1.5.12
 
@@ -240,6 +245,7 @@ Download **MemBai.exe** — that is the whole app. No installer, just run it! It
 
 ## 📜 Version history
 
+- **v1.5.13** — Pick your own auto-clean % (any whole % from 50 to 95). See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.12** — Super Clean is faster, updates are found faster. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.11** — About has more info, tray menu is shorter, bug fixes. See [CHANGELOG.md](CHANGELOG.md).
 - **v1.5.10** — Gauge track is back, tray menu hover fixed and menu smaller. See [CHANGELOG.md](CHANGELOG.md).

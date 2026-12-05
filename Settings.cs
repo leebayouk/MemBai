@@ -61,16 +61,26 @@ namespace MemBai
             set { SetBool("GameMode", value); }
         }
 
+        // v1.5.13: any whole % from 50 to 95 (was only 70 / 80 /
+        // 90). Old installs saved 70, 80 or 90 — all still valid,
+        // so they load as the starting value. Anything outside
+        // 50-95 (a hand-edited Registry value, or a bad read) falls
+        // back to 80 instead of crashing or cleaning at a silly %.
         public static int Threshold
         {
             get
             {
                 int t = 80;
                 try { t = Convert.ToInt32(Get("Threshold", 80)); } catch { }
-                if (t != 70 && t != 80 && t != 90) t = 80;
+                if (t < 50 || t > 95) t = 80;
                 return t;
             }
-            set { Set("Threshold", value); }
+            set
+            {
+                if (value < 50) value = 50;
+                if (value > 95) value = 95;
+                Set("Threshold", value);
+            }
         }
 
         public static bool MinimizeToTray

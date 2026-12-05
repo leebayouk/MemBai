@@ -261,7 +261,11 @@ namespace MemBai
         private Label lblStatus;
         private Label lblTotals;
         private CheckBox chkAutoClean;
-        private ComboBox cmbThreshold;
+        // v1.5.13: the fixed 70/80/90 dropdown is now a numeric
+        // box — any whole % from 50 to 95. lblPct is the "%"
+        // after it.
+        private NumericUpDown numThreshold;
+        private Label lblPct;
         private CheckBox chkTray;
         private CheckBox chkStartup;
         private CheckBox chkWs;
@@ -811,9 +815,10 @@ namespace MemBai
                 {
                     Settings.AutoClean = chkAutoClean.Checked;
                     autoCleanCached = chkAutoClean.Checked;
-                    // The limit dropdown only makes sense while
-                    // auto-clean is on — grey it out otherwise.
-                    cmbThreshold.Enabled = chkAutoClean.Checked;
+                    // The % box only makes sense while auto-clean
+                    // is on — grey it out otherwise.
+                    numThreshold.Enabled = chkAutoClean.Checked;
+                    lblPct.ForeColor = chkAutoClean.Checked ? Ui.Muted : Color.FromArgb(0x66, 0x66, 0x66);
                     lblOver.ForeColor = chkAutoClean.Checked ? Ui.Muted : Color.FromArgb(0x66, 0x66, 0x66);
                 }
                 catch { }
@@ -826,26 +831,43 @@ namespace MemBai
             lblOver.AutoSize = true;
             bottom.Controls.Add(lblOver);
 
-            cmbThreshold = new ComboBox();
-            cmbThreshold.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbThreshold.Items.AddRange(new object[] { "70%", "80%", "90%" });
-            cmbThreshold.SelectedIndex = 1;
-            cmbThreshold.Width = 64;
-            cmbThreshold.BackColor = Ui.Card2;
-            cmbThreshold.ForeColor = Ui.Text;
-            cmbThreshold.SelectedIndexChanged += (s, e) =>
+            // v1.5.13: any whole % from 50 to 95 — a numeric box
+            // instead of the old 70/80/90 dropdown. The control
+            // itself clamps what you type (49 becomes 50, 96
+            // becomes 95, text snaps back to the last good value),
+            // and Settings.Threshold clamps again on save, so a bad
+            // value can never reach the auto-clean check.
+            numThreshold = new NumericUpDown();
+            numThreshold.Minimum = 50;
+            numThreshold.Maximum = 95;
+            numThreshold.Increment = 1;
+            numThreshold.DecimalPlaces = 0;
+            numThreshold.Value = 80;
+            numThreshold.Width = 58;
+            numThreshold.BackColor = Ui.Card2;
+            numThreshold.ForeColor = Ui.Text;
+            numThreshold.TextAlign = HorizontalAlignment.Center;
+            numThreshold.ValueChanged += (s, e) =>
             {
                 try
                 {
-                    int t = 80;
-                    if (cmbThreshold.SelectedIndex == 0) t = 70;
-                    else if (cmbThreshold.SelectedIndex == 2) t = 90;
+                    int t = (int)numThreshold.Value;
                     Settings.Threshold = t;
                     thresholdCached = t;
+                    if (tip != null) tip.SetToolTip(numThreshold,
+                        "Auto-clean at " + t + "% — cleans when RAM is over this, or free RAM is below 2 GB");
                 }
                 catch { }
             };
-            bottom.Controls.Add(cmbThreshold);
+            if (tip != null) tip.SetToolTip(numThreshold,
+                "Auto-clean at 80% — cleans when RAM is over this, or free RAM is below 2 GB");
+            bottom.Controls.Add(numThreshold);
+
+            lblPct = new Label();
+            lblPct.Text = "%";
+            lblPct.ForeColor = Ui.Muted;
+            lblPct.AutoSize = true;
+            bottom.Controls.Add(lblPct);
 
             chkTray = new CheckBox();
             chkTray.Text = "Minimize to tray";
@@ -1324,7 +1346,7 @@ namespace MemBai
         }
 
         // Bottom bar: all controls share one vertical centre (Y=21
-        // in the 64px bar), so Auto-clean / "when over" / dropdown /
+        // in the 64px bar), so Auto-clean / "when over" / % box /
         // Minimize to tray / Start with Windows sit on one line.
         // (v1.5.0: the colour themes were removed, so the bottom
         // row ends after Start with Windows.) "Ready" status is
@@ -1339,8 +1361,10 @@ namespace MemBai
             x += chkAutoClean.Width + 8;
             lblOver.Location = new Point(x, cy - lblOver.Height / 2);
             x += lblOver.Width + 8;
-            cmbThreshold.Location = new Point(x, cy - cmbThreshold.Height / 2);
-            x += cmbThreshold.Width + 16;
+            numThreshold.Location = new Point(x, cy - numThreshold.Height / 2);
+            x += numThreshold.Width + 4;
+            lblPct.Location = new Point(x, cy - lblPct.Height / 2);
+            x += lblPct.Width + 16;
             chkTray.Location = new Point(x, cy - chkTray.Height / 2);
             x += chkTray.Width + 16;
             chkStartup.Location = new Point(x, cy - chkStartup.Height / 2);
@@ -1611,10 +1635,21 @@ namespace MemBai
             try { SetGameMode(Settings.GameMode, false); } catch { }
             try { chkAutoClean.Checked = Settings.AutoClean; } catch { }
             try { autoCleanCached = Settings.AutoClean; thresholdCached = Settings.Threshold; } catch { }
-            try { cmbThreshold.SelectedIndex = Settings.Threshold == 70 ? 0 : Settings.Threshold == 90 ? 2 : 1; } catch { }
+            // v1.5.13: the number box takes any whole % 50-95, so
+            // the saved value goes straight in — no mapping from a
+            // fixed list any more. Settings.Threshold already
+            // clamps to 50-95, so this assignment can never throw.
             try
             {
-                cmbThreshold.Enabled = chkAutoClean.Checked;
+                numThreshold.Value = Settings.Threshold;
+                if (tip != null) tip.SetToolTip(numThreshold,
+                    "Auto-clean at " + Settings.Threshold + "% — cleans when RAM is over this, or free RAM is below 2 GB");
+            }
+            catch { }
+            try
+            {
+                numThreshold.Enabled = chkAutoClean.Checked;
+                lblPct.ForeColor = chkAutoClean.Checked ? Ui.Muted : Color.FromArgb(0x66, 0x66, 0x66);
                 lblOver.ForeColor = chkAutoClean.Checked ? Ui.Muted : Color.FromArgb(0x66, 0x66, 0x66);
             }
             catch { }
@@ -3109,7 +3144,9 @@ namespace MemBai
             {
                 if (e.KeyCode == Keys.Escape)
                 {
-                    if (cmbThreshold != null && cmbThreshold.DroppedDown) return;
+                    // v1.5.13: Esc while typing in the % box just
+                    // leaves the box (it does not hide the window).
+                    if (numThreshold != null && numThreshold.Focused) { try { btnClean.Focus(); } catch { } return; }
                     e.Handled = true;
                     if (Settings.MinimizeToTray) { Hide(); ShowInTaskbar = false; }
                     else WindowState = FormWindowState.Minimized;
