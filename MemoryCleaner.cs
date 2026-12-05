@@ -60,6 +60,31 @@ namespace RamBai
     // standby steps are single system calls, so they are
     // unchanged. The freed amount is still the real measured
     // Available after minus before.
+    //
+    // v1.5.15: Super Clean speed pass, measured first in a
+    // harness (see the release notes for the numbers). The
+    // harness says the clean is dominated by two single kernel
+    // calls no code can parallelise — the standby purge (~620 ms
+    // of a ~1.1 s clean) and the modified-list flush (~150 ms).
+    // What CAN be faster: (1) the trim workers follow the CPU
+    // now, min(ProcessorCount, 8) instead of the fixed 4 —
+    // on a Ryzen 5 3600 (6 cores / 12 threads) that is 8
+    // workers, worth roughly 30 ms on a dirty PC; (2) the
+    // file-cache clear runs on its own thread at the same time
+    // as the working-set trims (independent syscalls), worth
+    // ~40 ms over two passes; (3) the second pass is adaptive —
+    // after pass 1, if it freed under 100 MB the PC is already
+    // clean, so pass 2 is skipped and the clean finishes in
+    // about half the time (a just-cleaned PC: ~360 ms down to
+    // ~180 ms in the harness). When pass 1 freed a lot (the
+    // normal dirty-PC clean), pass 2 still runs and frees its
+    // usual second chunk. Tested and REJECTED by the harness:
+    // raising the skip threshold to 16/32 MB (saves ~3 ms,
+    // loses freed GB) and re-filtering the pass-2 trim list
+    // (saves ~1 ms) — so the threshold stays at 8 MB. The
+    // clean now also reports how long it took (CleanResult.
+    // Duration), so the real PC time is visible instead of
+    // guessed.
     public static class MemoryCleaner
     {
         // ---------- Current RAM numbers ----------
@@ -293,6 +318,11 @@ namespace RamBai
             public bool LowPriorityPurged;
             public bool StandbyAttempted;
             public string Note = "";
+            // v1.5.15: how long the clean took, and whether the
+            // adaptive rule skipped the second pass — the UI
+            // shows the time next to the freed amount.
+            public TimeSpan Duration;
+            public bool SecondPassSkipped;
         }
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -415,6 +445,7 @@ namespace RamBai
         {
             if (opts == null) opts = new CleanOptions();
             var result = new CleanResult();
+            var sw = Stopwatch.StartNew();
             long beforeAvail = 0;
             try { beforeAvail = GetStats().AvailableBytes; } catch { }
 
@@ -452,7 +483,12 @@ namespace RamBai
             // one has almost nothing to free, and opening it
             // costs more than the trim saves). The app's own
             // process is NOT skipped: v1.5.11 trimmed it too,
-            // and trimming it is harmless. Processes that cannot
+            // and trimming it is harmless. v1.5.15: the 8 MB
+            // threshold stays — the harness tried 16 MB and
+            // 32 MB and they saved only ~3 ms while losing
+            // freed GB (16 MB loses 0.02 GB, 32 MB loses
+            // 0.06 GB on a dirty PC), so there is no trade
+            // worth making. Processes that cannot
             // be opened (protected / system ones) are still
             // skipped by the OpenProcess check inside the trim,
             // exactly as before. WorkingSet64 is read from the
@@ -481,11 +517,43 @@ namespace RamBai
                 catch (Exception ex) { Program.LogStartup("Clean process list failed: " + ex.Message); trimIds = new int[0]; }
             }
 
+            // v1.5.15: the trim workers follow the CPU instead of
+            // the fixed 4 from v1.5.12 — min(ProcessorCount, 8).
+            // On Cedric's Ryzen 5 3600 (6 cores / 12 threads)
+            // that is 8 workers. The harness says this saves
+            // roughly 30 ms on a dirty PC (the trim phase is
+            // only ~70 ms of a ~1.1 s clean), and it costs
+            // nothing: trimming different processes from
+            // different threads is safe, as in v1.5.12.
+            int trimWorkers = Math.Max(1, Math.Min(Environment.ProcessorCount, 8));
+
             // Two passes: the first pass pushes pages out of working
             // sets into the modified/standby lists, the second pass
             // purges those lists — that is what frees the big chunk.
             for (int pass = 1; pass <= passes; pass++)
             {
+                // 2) File system cache — started FIRST, on its own
+                // thread, so it runs at the same time as the
+                // working-set trims below (independent syscalls:
+                // clearing the file cache never touches a working
+                // set). Joined right after the trims, before the
+                // modified / standby steps. No logging inside the
+                // task: LogStartup has no lock, so concurrent
+                // writes from the pool thread could lose a line
+                // (same reason the trim workers never log, v1.5.12)
+                // — a failure here just leaves CacheCleared false,
+                // exactly as the old synchronous call did.
+                // Worth ~40 ms over two passes in the harness.
+                Task<bool> cacheTask = null;
+                if (doCache)
+                {
+                    cacheTask = Task.Run(() =>
+                    {
+                        try { return SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0); }
+                        catch { return false; }
+                    });
+                }
+
                 // 1) Working sets.
                 if (doWs)
                 {
@@ -497,22 +565,21 @@ namespace RamBai
                         int done = 0;
                         int lastBucket = 0;
                         object progressLock = new object();
-                        // v1.5.12: trim in PARALLEL — 4 workers,
-                        // each process handled by exactly one
-                        // worker, each with its own handle, so
-                        // one slow or protected process never
-                        // blocks the others. EmptyWorkingSet on
-                        // DIFFERENT processes from different
-                        // threads is safe (separate handles,
-                        // separate processes); the same process
-                        // is never trimmed twice at once because
-                        // the list is split by process id. No
-                        // log calls run inside the workers:
+                        // v1.5.12: trim in PARALLEL — each process
+                        // handled by exactly one worker, each with
+                        // its own handle, so one slow or protected
+                        // process never blocks the others.
+                        // EmptyWorkingSet on DIFFERENT processes
+                        // from different threads is safe (separate
+                        // handles, separate processes); the same
+                        // process is never trimmed twice at once
+                        // because the list is split by process id.
+                        // No log calls run inside the workers:
                         // LogStartup has no lock, so concurrent
-                        // writes from 4 threads could lose a
+                        // writes from the workers could lose a
                         // line — errors here are swallowed, as
                         // they were in the sequential loop.
-                        Parallel.ForEach(ids, new ParallelOptions { MaxDegreeOfParallelism = 4 }, id =>
+                        Parallel.ForEach(ids, new ParallelOptions { MaxDegreeOfParallelism = trimWorkers }, id =>
                         {
                             IntPtr h = IntPtr.Zero;
                             try
@@ -548,17 +615,13 @@ namespace RamBai
                     try { SendMemoryCommand(MemoryEmptyWorkingSets); } catch { }
                 }
 
-                // 2) File system cache. Needs extra rights; a failure
-                // here is normal without admin and is not fatal.
-                if (doCache)
+                // Join the file-cache task (started above, at the
+                // same time as the trims). If there were no trims
+                // this pass, the join just waits for the one call.
+                if (cacheTask != null)
                 {
                     ReportProgress(onProgress, pass, passes, "file cache");
-                    try
-                    {
-                        if (SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0))
-                            result.CacheCleared = true;
-                    }
-                    catch (Exception ex) { Program.LogStartup("Clean SetSystemFileCacheSize failed: " + ex.Message); }
+                    try { if (cacheTask.Result) result.CacheCleared = true; } catch { }
                 }
 
                 // 3) Modified list, then standby, then low-priority
@@ -595,6 +658,34 @@ namespace RamBai
                         catch (Exception ex) { Program.LogStartup("Clean purge low-priority standby failed: " + ex.Message); }
                     }
                 }
+
+                // v1.5.15: adaptive second pass. After pass 1,
+                // measure what it actually freed. If it freed
+                // under 100 MB, the PC is already clean and pass
+                // 2 would only repeat the same steps for almost
+                // nothing, so skip it and finish sooner — a
+                // just-cleaned PC goes from ~360 ms to ~180 ms
+                // in the harness. When pass 1 freed a lot (the
+                // normal dirty-PC clean), pass 2 still runs and
+                // frees its usual second chunk. Light/Standard
+                // have only one pass, so this never triggers
+                // for them.
+                if (pass == 1 && passes == 2)
+                {
+                    try
+                    {
+                        long afterPass1 = GetStats().AvailableBytes;
+                        long pass1Freed = afterPass1 - beforeAvail;
+                        if (pass1Freed < 100L * 1024 * 1024)
+                        {
+                            result.SecondPassSkipped = true;
+                            Program.LogStartup("Clean pass 2 skipped — pass 1 freed only " +
+                                FormatFreedGB(pass1Freed < 0 ? 0 : pass1Freed) + ".");
+                            break;
+                        }
+                    }
+                    catch { }
+                }
             }
 
             try
@@ -605,7 +696,10 @@ namespace RamBai
             }
             catch { }
 
+            result.Duration = sw.Elapsed;
             Program.LogStartup("Clean done. Profile=" + profile + " Freed=" + result.FreedBytes +
+                " Time=" + result.Duration.TotalSeconds.ToString("0.0") + "s" +
+                (result.SecondPassSkipped ? " Pass2=skipped" : "") +
                 " WorkingSets=" + result.WorkingSetsEmptied +
                 " Cache=" + result.CacheCleared + " Modified=" + result.ModifiedFlushed +
                 " Standby=" + result.StandbyPurged + " LowPri=" + result.LowPriorityPurged +

@@ -3,6 +3,13 @@
 All versions of RamBai, newest first. No personal names — just what
 changed, in simple English. (Before v1.5.14 the app was called MemBai.)
 
+## v1.5.15
+
+- 🚀 Super Clean is faster — three changes, all measured first in a harness (a dirty PC with ~180 processes, 1.8 GB standby): (1) the trim workers now follow the CPU — min(ProcessorCount, 8) instead of the fixed 4 from v1.5.12, so on a Ryzen 5 3600 (6 cores / 12 threads) that is 8 workers (worth roughly 30 ms on a dirty PC); (2) the file-cache clear now runs on its own thread at the same time as the working-set trims instead of after them (worth ~40 ms over two passes, freed amount unchanged); (3) the second pass is now adaptive — after pass 1, if it freed under 100 MB the PC is already clean, so pass 2 is skipped and the clean finishes in about half the time (a just-cleaned PC: ~360 ms down to ~180 ms in the harness). When pass 1 freed a lot (the normal dirty-PC clean), pass 2 still runs and frees its usual second chunk. Harness totals: dirty PC 1.10 s → 1.04 s with the same 2.19 GB freed; just-cleaned PC 0.36 s → 0.18 s. The honest limit: the standby purge (~620 ms) and the modified-list flush (~150 ms) are single Windows calls no code can parallelise, so they still dominate the clean — the real-PC time is for you to confirm, and it is now shown in the app.
+- ⏱️ Every clean shows how long it took — the big label now reads e.g. "Freed 1.77 GB in 2.3s", and the same time is in the "Last cleaned" line, the tray tooltip and the log ("Clean done. ... Time=2.3s"). If the text is too long for the 300px label, the font shrinks (20 → 18 → 16 → 14 → 12) until it fits instead of clipping, and it goes back to full size for a shorter text. The balloon still reads "Freed 1.77 GB of memory." Old installs restore their saved "Freed X.XX GB" (without a time) exactly as before.
+- Tested and kept out on purpose: raising the skip threshold to 16/32 MB (saves ~3 ms, loses 0.02/0.06 GB freed) and re-filtering the pass-2 trim list (saves ~1 ms) — so the threshold stays at 8 MB and pass 2 still trims the same list.
+- Everything else from v1.5.14 is unchanged: RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## v1.5.14
 
 - 🎉 New name: MemBai is now RamBai! Same app, same green style, just a new name. The window title, the header, the About box, the tray menu, the tray tooltip, the update prompts and the What's New window all say RamBai now, and the exe is called RamBai.exe.

@@ -4,13 +4,13 @@
 
 **An ultra-light Windows RAM cleaner built for speed, clarity, and total control.**
 
-[![Version](https://img.shields.io/badge/version-v1.5.14-22c55e?style=for-the-badge)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-v1.5.15-22c55e?style=for-the-badge)](../../releases/latest)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4?style=for-the-badge&logo=windows)](../../releases/latest)
 [![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge)](https://dotnet.microsoft.com/en-us/download/dotnet-framework)
 [![WinForms](https://img.shields.io/badge/UI-WinForms-41cd52?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/)
 [![Size](https://img.shields.io/badge/Size-%7E130%20KB-10b981?style=for-the-badge)](#-download--install)
 
-[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1514) • [💚 About RamBai](#about-rambai)
+[⬇ Download](../../releases/latest) • [✨ Features](#features) • [🆕 What's New](#whats-new-in-v1515) • [💚 About RamBai](#about-rambai)
 
 </div>
 
@@ -20,7 +20,7 @@ RamBai shows your memory live, then cleans it up like MemReduct — but with a m
 
 > 🎉 **Formerly MemBai** — same app, new name. If you used MemBai before, this is the same cleaner with a new name and a green R logo. Your settings carry over automatically, nothing to set up again.
 
-> ✨ **New in v1.5.14:** 🎉 MemBai is now RamBai — same app, new name, new green R logo, and the exe is now called RamBai.exe.
+> ✨ **New in v1.5.15:** 🚀 Super Clean is faster — up to 8 trim workers, the file-cache clear runs at the same time as the trims, and the second pass is skipped when the first pass freed almost nothing. Plus every clean now shows how long it took: "Freed 1.77 GB in 2.3s".
 
 ---
 
@@ -117,6 +117,12 @@ Download **RamBai.exe** — that is the whole app. No installer, just run it! It
 
 ---
 
+## 🆕 What's New in v1.5.15
+
+- 🚀 **Super Clean is faster!** — the trims now use up to 8 workers (your CPU's count) instead of a fixed 4, the file-cache clear runs at the same time as the trims, and the second pass is skipped when the first pass freed almost nothing (under 100 MB). A clean on an already-clean PC finishes in about half the time; a dirty-PC clean still runs both passes and frees the same amount.
+- ⏱️ **Every clean shows how long it took** — the big label now reads e.g. "Freed 1.77 GB in 2.3s", and the time is in the "Last cleaned" line, the tray tooltip and the log too.
+- 💚 Everything else from v1.5.14 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, custom auto-clean %, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
 ## 🆕 What's New in v1.5.14
 
 - 🎉 **New name: MemBai is now RamBai!** — same app, same green style, just a new name. The window, the About box, the tray menu and the tray tooltip all say RamBai now, and the exe is called **RamBai.exe** (update it once and the name changes by itself).
@@ -128,6 +134,119 @@ Download **RamBai.exe** — that is the whole app. No installer, just run it! It
 
 - 🤖 **Pick your own auto-clean %!** — the fixed 70% / 80% / 90% dropdown is gone. Type or pick any whole % from 50 to 95 in the little box in the bottom bar. It cleans when RAM goes over your number, or when free RAM drops below 2 GB, same as before. Old installs keep their 70 / 80 / 90 as the starting value; new installs start at 80%.
 - 💚 Everything else from v1.5.12 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.12
+
+- ⚡ **Super Clean is faster!** — working sets are now trimmed 4 at a time instead of one by one, and the process list is read once per clean instead of once per pass. Same clean, same freed amount, just quicker. Light and Standard get the same speedup — and tiny processes (under 8 MB of working set) are skipped, since they have almost nothing to free.
+- 🔄 **Updates are found faster!** — first check 5 seconds after startup (was 20), then every 30 minutes (was 1 hour). Opening the window or the tray menu also checks at once when the last check is over 30 minutes old. A failed check still retries in 15 minutes, and the once-a-day rule still applies only to the update prompt, not the check.
+- 💚 Everything else from v1.5.11 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.11
+
+- 📝 **About has more info!** — the About box (click the green R logo) now says more about how RamBai was made: WinForms and .NET Framework 4.8, one small exe, the real memory engine, Clean Profiles, Game Mode, the live gauge and graph, and automatic updates.
+- 🖱️ **Tray menu is shorter!** — Clean Now, What's New, Check for updates, the last-check line and the closing note are gone from the right-click menu. Just Show RamBai, Game Mode, About RamBai, Check for updates automatically, and Exit. Nothing was deleted: Clean Now is still the Super Clean button, What's New is still the "What's new" link, and Check for updates is still the button in the header.
+- 🐛 **Bug fixes!** — the updater no longer leaves a What's New behind for an update that never installed; a stalled update download can no longer hang forever; a manual update check while a What's New window is open no longer vanishes silently; and the tray tooltip no longer keeps saying "update available" after the update is gone.
+- 💚 Everything else from v1.5.10 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.10
+
+- 🟢 **Gauge track is back!** — the grey ring is back around the RAM circle, the same clear mid-grey (#5C5C5C) as v1.5.5, so you can see how much of the circle is still unused. The borderless gauge area from v1.5.8 stays: no border around the left card and no black panel edge.
+- 🌙 **Tray menu hover fixed, and the menu is smaller!** — the hover when you move the mouse over an item is barely there now (a very dark grey, almost the same as the menu), not a bright highlight, and the whole menu is smaller (8pt text, tighter padding). Every item is exactly the same.
+- 💚 Everything else from v1.5.9 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.9
+
+- 🌙 **Tray menu redesigned!** — the right-click menu in the tray is dark like the app now, not the big white Windows menu. Same dark #252525 as the dashboard, light text, green checkmarks, dark hover, square corners, and no light column on the left. It is also a little more compact (smaller text), so the whole menu is shorter and narrower. Every item is exactly the same: Show RamBai, Clean Now, Game Mode, Check for updates, What's New, About RamBai, and Exit.
+- 💚 Everything else from v1.5.8 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.8
+
+- 🟢 **Gauge redesigned!** — the black line beside the RAM circle is gone for real this time. It was never the track: a thin dark line ran exactly along the top and left edges of the gauge panel itself. The gauge area has no border and no panel edge any more, and no track ring at all — only the green arc shows, floating on the plain dark card.
+- 🔄 **New "Check for updates" button!** — in the main window, next to "What's new" at the top. Click it any time to check GitHub right now for a newer version. It always shows a result: the update when one is found, "latest version" when there is none, and the real reason when the check fails.
+- 💚 Everything else from v1.5.7 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.7
+
+- 🟢 **Gauge track invisible now!** — the track ring is drawn in exactly the same colour as the card behind it (#252525), so it cannot show as a black line any more. Removing the track in v1.5.6 did not clear it, so the ring is back — but in the background colour itself, the way you picked it. Only the green arc shows.
+- 💚 Everything else from v1.5.6 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.6
+
+- 🟢 **Gauge track removed!** — only the coloured arc shows now. The grey ring kept reading as a black line on the PC at every shade, so the track is gone completely: no ring left to turn black. At 0% there is just the number, no ring at all.
+- 📝 **About fixed!** — the credits line now shows "leebayouk & STVET" properly. The "&" was hidden before, so it read as "leebayouk STVET".
+- 💚 Everything else from v1.5.5 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.5
+
+- 🟢 **Gauge ring fixed for real!** — the black line beside the RAM circle is gone. The track is a clear mid-grey now (#5C5C5C), so the unused part of the ring is clearly a grey track, not a black line. The v1.5.4 softening was barely lighter than the dark card, so it still read as black — and the screenshot proved v1.5.4 never even reached the PC, because the updater is fixed too (below).
+- 🔄 **Automatic updates fixed for real!** — a found update is no longer just one 3-second balloon a day that is easy to miss: it now stays in the tray menu as a bold "Update to vX.Y available" item, the tray tooltip says an update is waiting, and the balloon comes back every hour while it waits. The check runs every hour (was every 6 hours), a failed check really retries in 15 minutes, and opening the window checks again when the last check is over an hour old. The tray menu shows the real failure reason when a check fails.
+- 🪟 **Window pops up after an update!** — the pop-up is now backed up in three places, so it cannot stay silent, and the startup log proves the update flag arrived.
+- 💚 Everything else from v1.5.4 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.4
+
+- 🟢 **Gauge ring fixed!** — the black line beside the RAM circle is gone. The ring is one smooth circle now: the track is drawn as a closed ellipse (the old full-circle arc left a thin black seam at 3 o'clock, right where the green arc ends), and the track is a softer grey instead of near-black, so it reads as part of the gauge. The glow at the ends of the green arc is rounded now too, so there is no hard step where the arc meets the track. The % logic, the numbers and the green / orange / red status colours are all unchanged.
+- 💚 Everything else from v1.5.3 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.3
+
+- 🖱️ **Tray right-click really fixed!** — right-clicking the tray icon while the app is closed to the tray now only shows the tray menu, and the window stays hidden. The real causes were found this time: the "still running" balloon popped up when the app closed, and right-clicking the icon dismissed that balloon — which opened the window. That balloon is gone now, and the menu closing puts the window back to hidden. Left-click still toggles, double-click still opens it at once.
+- 🔄 **Automatic updates really fixed!** — a failed check now retries in 15 minutes, and the check runs every 6 hours even after a morning check found nothing, so an update published later that day is found the same day. The tray menu now shows when the last check ran and what it found. An update balloon appears at most once a day per version.
+- 🪟 **Window pops up after an update!** — when an update finishes, the new version always opens its window and shows What's New once, even if it would otherwise start hidden in the tray.
+- 💚 Everything else from v1.5.2 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.2
+
+- 🖱️ **Tray right-click fixed!** — right-clicking the tray icon while the app is closed to the tray now shows only the tray menu — the main window no longer pops up by itself. Left-click on the tray icon now toggles the window (show it when hidden, hide it when visible), and double-click shows it at once. 💚
+- 🪶 **Lighter in the tray** — while the window is hidden, RamBai checks RAM every 5 seconds instead of every second, and does no graph, gauge or hogs work at all. Auto-clean, the tray icon colour and the tooltip still work. Showing the window restores full speed at once.
+- 🐛 **Bug fixes** — the Windows desktop no longer counts as a fullscreen game (Game Mode used to pause auto-clean while you just sat on the desktop), the long status line can no longer run under the "Today / Session" totals at the smallest window size, and update-check dates now use a fixed format that works in every region.
+- 💚 Everything else from v1.5.1 is still here: About RamBai (click the R logo), green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.1
+
+- 👆 **About RamBai is here!** — click the green R logo in the top-left corner (or the version number, or "About RamBai" in the tray menu) to open it. It shows who made the app and how it was built — WinForms, .NET Framework 4.8, one small exe — plus a link to the project page. Dragging the header still moves the window: only a real click on the logo opens About. 💚
+- 💚 Everything else from v1.5.0 is still here: green-only design, Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.5.0
+
+- 🎨 **Themes removed** — RamBai is green only now. Simpler, lighter, one colour everywhere. The gauge and the tray icon still change colour with your RAM (green / orange / red), because those warn you about high RAM. 💚
+- 🔄 **Automatic update check fixed!** — RamBai now checks for updates by itself: 20 seconds after it starts, and every 6 hours after that, even while it sits in the tray. Before, it only checked when the window opened, so it never checked on a normal login. When an update is found, it shows the What's New prompt. When there is no update, it stays silent. If the internet is down, it just retries later — never a crash, never a popup. The tray menu still has "Check for updates" if you want to check right now, and "Check for updates automatically" (on by default) to turn the automatic check off.
+- ⚡ **Faster and lighter** — the gauge, graph and stats reuse their drawing tools instead of making new ones every second, the top memory hogs list pauses while the app is hidden in the tray, and labels only update when the text actually changes.
+- 🐛 **Bug fixes** — the clean-history totals now work in every region (a date-format bug made "Today" always show 0 on some computers), the profile buttons can no longer be switched in the middle of a clean, Clean Now from the tray is no longer blocked by the What's New window, and a second copy of RamBai can no longer run next to the first one after a crash.
+- 💚 Everything else from v1.4.0 is still here: Game Mode, Clean Profiles, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.4.0
+
+- 🧹 **Clean Profiles are here!** Pick Light (working sets only, fast), Standard (working sets + file cache + modified list) or Super (everything, two passes — the full clean that can free ~1 GB as admin). The Clean button follows your profile.
+- 🔴 **The tray icon now changes colour with your RAM** — green when RAM is fine, orange when it's high, red when it's very high. See it at a glance, without opening the app!
+- 🪟 **The main window is now smaller by default (800×600)** — and the tiny gaming window from v1.3 is gone, the smaller main window replaces it.
+- ✨ Everything else from v1.3.0 is still here: Game Mode, themes, dark title bar, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.3.0
+
+- 🎮 **Game Mode is here!** Turn it on and RamBai cleans your RAM straight away, ready for your game. While a game is fullscreen, auto-clean pauses so it never stutters your game — it starts again when you are back on the desktop. Find it in the header, or in the tray menu.
+- 🪟 **A tiny gaming window arrived too!** A small window that stayed on top of your game with just your RAM % and a Clean button. (Removed in v1.4.0 — the main window is now smaller by default instead.)
+- 🚪 **Closing the window now keeps RamBai running in the tray** — right-click the tray icon and pick Exit to quit for real.
+- ✨ Everything else from v1.2.1 is still here: themes, dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New.
+
+## 🆕 What's New in v1.2.1
+
+- 🎨 **Themes are here!** Pick Green 💚, Purple 💜, Blue 💙, Red ❤️ or Gold 💛 from the swatches in the bottom bar — the whole window repaints at once, no restart. Your pick is remembered.
+- 🧪 **This update is also a test of the automatic updater:** if you are reading this after updating from v1.2, the updater worked — it found v1.2.1, showed what's new, downloaded it and swapped it in! 🔄
+- 📖 **The README got a friendlier rewrite** with emojis, so the project page is easier and more fun to read. 😊
+- Everything else from v1.2 is still here: dark title bar, Super Clean, top memory hogs, clean history, auto-clean, automatic updates and What's New. ✨
+
+## 🆕 What's New in v1.2
+
+- 🌙 **Dark title bar** — the top bar is now the same dark colour as the rest of the app, with working minimise, maximise and close buttons. Drag the top bar to move the window.
+- 🖼️ **App icon fixed** — RamBai.exe now shows the green R icon in Explorer, at every size.
+- 🔄 **Automatic updates** — RamBai checks for new versions and can update itself. Use "Check for updates" in the tray menu any time.
+- ✨ **What's New** — after an update, the app shows what changed. Open it any time from the tray menu or the "What's new" link in the header.
+- 😈 **Top memory hogs** — the 5 processes using the most RAM, right on the dashboard.
+- 🕒 **Clean history** — total RAM freed today and this session, in the bottom bar.
+- 📊 **Super Clean shows its progress** — pass 1 of 2, then pass 2 of 2 — while it works.
+- 🤖 **Auto-clean also runs** when free RAM drops below 2 GB.
+- 🐛 **Bug fixes** — opening RamBai a second time now brings the window forward instead of doing nothing, the window size is saved correctly when you close from the tray, and small fixes to cleaning and the tray.
 
 ---
 

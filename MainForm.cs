@@ -1666,7 +1666,7 @@ namespace RamBai
                     lblLastCleaned.Text = Settings.LastCleaned;
                 if (!string.IsNullOrEmpty(Settings.LastFreed))
                 {
-                    lblFreed.Text = "Freed " + Settings.LastFreed;
+                    SetFreedLabel("Freed " + Settings.LastFreed);
                     lastFreedText = Settings.LastFreed;
                 }
             }
@@ -1997,6 +1997,33 @@ namespace RamBai
         // is shown BIG — in the status line, in the big "Freed
         // X.XX GB" label, and in a tray balloon.
         //
+        // v1.5.15: the big "Freed" label now also shows how long
+        // the clean took ("Freed 1.77 GB in 2.3s"), and that text
+        // is longer than the old "Freed 1.77 GB" — at 20pt bold it
+        // can be wider than the 300px left card, so shrink the
+        // font (20 → 18 → 16 → 14 → 12) until it fits instead of
+        // letting it clip. The font is reset to 20pt first every
+        // time, so a shorter text after a long one goes back to
+        // full size. Used both after a clean and when restoring
+        // the last clean from settings on startup.
+        private void SetFreedLabel(string text)
+        {
+            try
+            {
+                if (lblFreed == null) return;
+                lblFreed.Font = new Font("Segoe UI", 20, FontStyle.Bold);
+                lblFreed.Text = text;
+                for (int size = 18; size >= 12; size -= 2)
+                {
+                    int w = 0;
+                    try { w = TextRenderer.MeasureText(text, lblFreed.Font).Width; } catch { break; }
+                    if (w <= lblFreed.Width - 4) break;
+                    lblFreed.Font = new Font("Segoe UI", size, FontStyle.Bold);
+                }
+            }
+            catch { }
+        }
+
         // AUDIT FIX (v1.2): v1.1 set cleaning=false and re-enabled
         // the button BEFORE the post-clean UI work, so a timer tick
         // in that gap could start a second clean while the first one
@@ -2062,12 +2089,21 @@ namespace RamBai
             {
                 try { RefreshStats(); } catch { }
 
-                string freed = MemoryCleaner.FormatFreedGB(result.FreedBytes);
+                // v1.5.15: the freed amount now carries how long
+                // the clean took ("1.77 GB in 2.3s") — the big
+                // label, the "Last cleaned" line, the tray tip and
+                // the saved LastFreed all show it, so the speed is
+                // visible instead of guessed. The balloon keeps
+                // just the GB (freedGB), so it still reads
+                // "Freed 1.77 GB of memory." instead of the
+                // awkward "Freed 1.77 GB in 2.3s of memory."
+                string freedGB = MemoryCleaner.FormatFreedGB(result.FreedBytes);
+                string freed = freedGB + " in " + result.Duration.TotalSeconds.ToString("0.0") + "s";
                 lastFreedText = freed;
                 try { sessionFreedBytes += result.FreedBytes; } catch { }
                 try
                 {
-                    lblFreed.Text = "Freed " + freed;
+                    SetFreedLabel("Freed " + freed);
                     lblFreed.ForeColor = Ui.Accent;
                 }
                 catch { }
@@ -2122,11 +2158,11 @@ namespace RamBai
                 {
                     string reason = string.IsNullOrEmpty(autoCleanReason) ? "Auto-clean" : "Auto-clean: " + autoCleanReason;
                     autoCleanReason = "";
-                    ShowBalloon("RamBai — " + reason + " (" + MemoryCleaner.ProfileDisplayName(prof) + ")", "Freed " + freed + " of memory.");
+                    ShowBalloon("RamBai — " + reason + " (" + MemoryCleaner.ProfileDisplayName(prof) + ")", "Freed " + freedGB + " of memory.");
                 }
                 else
                 {
-                    ShowBalloon("RamBai — " + MemoryCleaner.ProfileDisplayName(prof) + " Clean", "Freed " + freed + " of memory.");
+                    ShowBalloon("RamBai — " + MemoryCleaner.ProfileDisplayName(prof) + " Clean", "Freed " + freedGB + " of memory.");
                 }
             }
             finally
